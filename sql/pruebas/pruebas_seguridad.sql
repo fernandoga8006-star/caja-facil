@@ -53,6 +53,6 @@ select count(*) as a_suspendido_lee_ventas from ventas;
 insert into ventas(user_id,id,fecha,total,items) values (:A,40,'2026-12-18',10,'[{"nombre":"X","cant":1,"precio":10}]');
 update perfiles set negocio='hack' returning 'EDITO (MAL)';
 reset role; update perfiles set activo=true where user_id=:A;
-\echo '== Eliminación física del usuario A en Auth (cascade vigente) =='
+\echo '== Borrar al usuario A en Auth (debe fallar: se conserva el historial) =='
 delete from auth.users where id=:A;
 select (select count(*) from ventas where user_id=:A) ventas_a, (select count(*) from gastos where user_id=:A) gastos_a;

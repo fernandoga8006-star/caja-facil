@@ -12,7 +12,7 @@ begin;
 
 -- ---------- Tablas ----------
 create table if not exists public.perfiles (
-  user_id      uuid primary key references auth.users on delete cascade,
+  user_id      uuid primary key references auth.users on delete restrict,
   negocio      text not null default '',
   productos    jsonb not null default '[]'::jsonb,   -- [{id, nombre, precio}]
   activo       boolean not null default true,        -- false = cuenta suspendida
@@ -24,7 +24,7 @@ create table if not exists public.perfiles (
 alter table public.perfiles add column if not exists aviso_version text;
 
 create table if not exists public.ventas (
-  user_id  uuid not null default auth.uid() references auth.users on delete cascade,
+  user_id  uuid not null default auth.uid() references auth.users on delete restrict,
   id       bigint not null,                          -- generado en el celular (ver index.html: nuevoId)
   fecha    date not null,                            -- día de negocio según el reloj del celular
   hora     text,
@@ -37,7 +37,7 @@ create table if not exists public.ventas (
 );
 
 create table if not exists public.gastos (
-  user_id     uuid not null default auth.uid() references auth.users on delete cascade,
+  user_id     uuid not null default auth.uid() references auth.users on delete restrict,
   id          bigint not null,
   tipo        text not null check (tipo in ('gasto','inversion')),
   fecha       date not null,
@@ -51,7 +51,7 @@ create table if not exists public.gastos (
 );
 
 create table if not exists public.cortes (
-  user_id     uuid not null default auth.uid() references auth.users on delete cascade,
+  user_id     uuid not null default auth.uid() references auth.users on delete restrict,
   fecha       date not null,
   conteo      jsonb not null default '{}'::jsonb,    -- {"b500":2,"m20":3,...}
   fondo       numeric(12,2) not null default 0,
@@ -59,6 +59,18 @@ create table if not exists public.cortes (
   actualizado timestamptz not null default now(),
   primary key (user_id, fecha)
 );
+
+-- v2: conservar el historial. Borrar un usuario de Auth ya no borra sus datos:
+-- Supabase rechaza el borrado mientras tenga perfil, ventas, gastos o cortes.
+-- Para dar de baja a alguien se suspende (activo=false) y se anonimiza su perfil.
+do $$
+declare t text;
+begin
+  foreach t in array array['perfiles','ventas','gastos','cortes'] loop
+    execute format('alter table public.%I drop constraint if exists %I', t, t || '_user_id_fkey');
+    execute format('alter table public.%I add constraint %I foreign key (user_id) references auth.users(id) on delete restrict', t, t || '_user_id_fkey');
+  end loop;
+end $$;
 
 -- v2: índices por negocio y día (las consultas siempre filtran por user_id por la seguridad).
 drop index if exists public.ventas_fecha_idx;
