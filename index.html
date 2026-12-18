@@ -284,6 +284,12 @@ const dayOf=v=>v.d||dkey(new Date(v.id));
 const salesOn=k=>st.sales.filter(v=>dayOf(v)===k);
 const gastosOn=k=>st.gastos.filter(g=>g.tipo==='gasto'&&g.d===k);
 const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
+/* Identificador de venta o gasto: milisegundos × 1000 + 3 dígitos al azar.
+   Hoy ≈ 1.77e15, por debajo del entero seguro de JavaScript (9.0e15) y cabe en bigint.
+   Evita choques entre dos celulares del mismo negocio que guardan en el mismo milisegundo,
+   y es estable al reintentar o restaurar (se guarda una vez y se reenvía igual). */
+let ultimoId=0;
+const nuevoId=()=>{let n=Date.now()*1000+Math.floor(Math.random()*1000);if(n<=ultimoId)n=ultimoId+1;ultimoId=n;return n};
 
 let sel=today();
 let q={};
@@ -349,7 +355,7 @@ $('save').addEventListener('click',()=>{
   const t=total();if(t<=0)return;
   const paid=parseFloat($('paid').value),d=new Date(),qq={},pr={};
   Object.keys(q).forEach(k=>{if(q[k]>0){qq[k]=q[k];pr[k]=st.prices[k]||0}});
-  st.sales.push({id:Date.now(),d:dkey(d),t,q:qq,pr,nm:Object.fromEntries(Object.keys(qq).map(k=>[k,nm(k)])),paid:isNaN(paid)?0:paid,h:d.toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'})});
+  st.sales.push({id:nuevoId(),d:dkey(d),t,q:qq,pr,nm:Object.fromEntries(Object.keys(qq).map(k=>[k,nm(k)])),paid:isNaN(paid)?0:paid,h:d.toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'})});
   store();resetOrder();setDay(dkey(d));toast('Venta guardada ✓');
 });
 const saleName=(v,k)=>(v.nm&&v.nm[k])||nm(k);
@@ -393,7 +399,7 @@ $('gForm').addEventListener('submit',e=>{
   const m=parseFloat($('gMonto').value);
   if(!(m>0)){toast('Escribe el monto');$('gMonto').focus();return}
   const d=$('gFecha').value||today();
-  st.gastos.push({id:Date.now(),tipo:gTipo,d,cat:$('gCat').value,desc:$('gDesc').value.trim(),monto:m,caja:gTipo==='gasto'&&$('gCaja').checked});
+  st.gastos.push({id:nuevoId(),tipo:gTipo,d,cat:$('gCat').value,desc:$('gDesc').value.trim(),monto:m,caja:gTipo==='gasto'&&$('gCaja').checked});
   store();$('gDesc').value='';$('gMonto').value='';
   if(gTipo==='gasto')setDay(d);else drawGastos();
   toast(gTipo==='gasto'?'Gasto guardado ✓':'Inversión guardada ✓');
