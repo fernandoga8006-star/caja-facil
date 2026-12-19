@@ -261,22 +261,25 @@ body.out nav,body.out main,body.out header{display:none}
   <div class="enCaja"><span>Total en caja</span><b id="cCaja">$0</b></div>
   <label for="fondo">Fondo con el que empezaste (cambio inicial)</label>
   <input id="fondo" type="number" inputmode="decimal" min="0" placeholder="0">
-  <div style="margin-top:12px">
-    <div class="row"><span>Fondo inicial</span><b id="cFon">$0</b></div>
-    <div class="row"><span>+ Ventas del día</span><b id="cVen">$0</b></div>
-    <div class="row"><span>− Gastos pagados de la caja</span><b id="cGas">$0</b></div>
-    <div class="row"><span>= Debe haber en caja</span><b id="cEsp">$0</b></div>
-    <div class="row"><span>Hay en caja (contado)</span><b id="cCont">$0</b></div>
-    <div class="change" id="cDif"><span id="cDifL">Cuadra</span><b id="cDifV">$0</b></div>
-    <div class="row" style="margin-top:8px"><span>Para entregar (en caja − fondo)</span><b id="cEnt">$0</b></div>
-  </div>
+  <h3 style="margin-top:16px">Resultado del día</h3>
+  <div class="row"><span>Ventas</span><b id="cVen">$0</b></div>
+  <div class="row"><span>− Gastos</span><b id="cGasT">$0</b></div>
+  <div class="row" style="font-size:20px"><b>= Utilidad</b><b id="cUti">$0</b></div>
+  <h3 style="margin-top:16px">Dinero en caja</h3>
+  <div class="row"><span>Fondo inicial</span><b id="cFon">$0</b></div>
+  <div class="row"><span>+ Ventas</span><b id="cVen2">$0</b></div>
+  <div class="row"><span>− Gastos pagados con dinero de la caja</span><b id="cGas">$0</b></div>
+  <div class="row"><span>= Debe haber en caja</span><b id="cEsp">$0</b></div>
+  <div class="row"><span>Hay en caja (lo que contaste)</span><b id="cCont">$0</b></div>
+  <div class="change" id="cDif"><span id="cDifL">Cuadra</span><b id="cDifV">$0</b></div>
+  <div class="row" style="margin-top:8px"><span>Para entregar (en caja − fondo)</span><b id="cEnt">$0</b></div>
   <button class="save" style="width:100%;margin-top:14px" id="cSave">Guardar corte</button>
   <p class="cEst" id="cEst"></p>
   <div class="tools"><button id="cCopy">Copiar corte</button><button id="cClr">Limpiar conteo</button></div>
 </section>
 <section>
-  <h2>Cortes guardados por día</h2>
-  <p class="note" style="margin-top:0">Toca un día para ver su conteo.</p>
+  <h2>Resumen por día</h2>
+  <p class="note" style="margin-top:0">Utilidad de cada día y si el corte cuadró. Toca un día para verlo.</p>
   <div id="cHist"></div>
 </section>
 </div>
@@ -606,29 +609,33 @@ function drawCorte(){
 }
 function corteOf(k){
   const c=st.cortes[k]||{c:{},f:0},cont=cTotal(c),f=c.f||0,ven=sum(salesOn(k),v=>v.t),gas=sum(gastosOn(k).filter(g=>g.caja),g=>g.monto),esp=f+ven-gas;
-  return{c,cont,f,ven,gas,esp,dif:cont-esp,ent:cont-f};
+  const gasT=sum(gastosOn(k),g=>g.monto);return{c,cont,f,ven,gas,gasT,uti:ven-gasT,esp,dif:cont-esp,ent:cont-f};
 }
+function difTxt(r){if(!(r.cont>0))return['Sin corte',''];if(Math.abs(r.dif)<0.01)return['Cuadra','pos'];return r.dif>0?['Sobra '+money(r.dif),'pos']:['Falta '+money(-r.dif),'neg']}
 function drawCorteCalc(){
   const r=corteOf(sel);
   DEN.forEach(d=>{const s=$('s-'+d.k);if(s){const n=r.c.c[d.k]||0;s.textContent=n?money(n*d.v):''}});
   $('cCaja').textContent=money(r.cont);
-  $('cFon').textContent=money(r.f);$('cVen').textContent=money(r.ven);$('cGas').textContent=money(r.gas);$('cEsp').textContent=money(r.esp);$('cCont').textContent=money(r.cont);$('cEnt').textContent=money(r.ent);
+  $('cVen').textContent=money(r.ven);$('cGasT').textContent=money(r.gasT);$('cUti').textContent=money(r.uti);$('cUti').className=r.uti>=0?'pos':'neg';
+  $('cFon').textContent=money(r.f);$('cVen2').textContent=money(r.ven);$('cGas').textContent=money(r.gas);$('cEsp').textContent=money(r.esp);$('cCont').textContent=r.cont>0?money(r.cont):'Sin contar';$('cEnt').textContent=r.cont>0?money(r.ent):'—';
   const el=$('cDif');
-  if(Math.abs(r.dif)<0.01){el.className='change';$('cDifL').textContent='Cuadra exacto';$('cDifV').textContent='✓'}
+  if(!(r.cont>0)){el.className='change';$('cDifL').textContent='Sin corte: cuenta el dinero y aquí te digo si cuadra';$('cDifV').textContent=''}
+  else if(Math.abs(r.dif)<0.01){el.className='change';$('cDifL').textContent='Cuadra exacto';$('cDifV').textContent='✓'}
   else if(r.dif>0){el.className='change';$('cDifL').textContent='Sobra';$('cDifV').textContent=money(r.dif)}
   else{el.className='change bad';$('cDifL').textContent='Falta';$('cDifV').textContent=money(-r.dif)}
   const abierta=r.c.a&&!r.c.z;$('cSave').textContent=abierta?'Cerrar caja y guardar corte':'Guardar corte';
   const e=$('cEst'),g=r.c.g;
   if(g){e.className='cEst ok';e.textContent='✓ Corte guardado'+(g.length>10&&!g.endsWith('T23:59:00')?' a las '+new Date(g).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'}):'')}
-  else if(r.cont>0){e.className='cEst pend';e.textContent='Falta guardar: toca “Guardar corte”'}
+  else if(r.cont>0){e.className='cEst pend';e.textContent='Falta guardar: toca “'+$('cSave').textContent+'”'}
   else{e.className='cEst';e.textContent=''}
   drawCorteHist();
 }
 function drawCorteHist(){
-  const ks=Object.keys(st.cortes).filter(k=>st.cortes[k].g&&cTotal(st.cortes[k])>0).sort().reverse();
-  $('cHist').innerHTML=ks.length?ks.map(k=>{const r=corteOf(k),ok=Math.abs(r.dif)<0.01;
-    return `<button class="chist" data-cd="${k}"><b>${esc(dname(k))}</b><span class="en">${money(r.cont)}</span><small>${r.c.a?'Abrió '+hhmm(r.c.a)+(r.c.z?' · cerró '+hhmm(r.c.z):'')+' · ':''}En caja ${money(r.cont)} · ventas ${money(r.ven)} · gastos de caja ${money(r.gas)} · fondo ${money(r.f)} · <span class="${ok||r.dif>0?'pos':'neg'}">${ok?'Cuadra':r.dif>0?'Sobra '+money(r.dif):'Falta '+money(-r.dif)}</span></small></button>`}).join('')
-    :'<div class="empty">Aún no guardas ningún corte</div>';
+  const set=new Set([...st.sales.map(dayOf),...st.gastos.filter(g=>g.tipo==='gasto').map(g=>g.d),...Object.keys(st.cortes).filter(k=>st.cortes[k].g)]);
+  const ks=[...set].sort().reverse().slice(0,90);
+  $('cHist').innerHTML=ks.length?ks.map(k=>{const r=corteOf(k),gu=r.c.g&&r.cont>0,[t,cl]=gu?difTxt(r):['Sin corte',''];
+    return `<button class="chist" data-cd="${k}"><b>${esc(dname(k))}</b><span class="en ${r.uti>=0?'':'neg'}">${money(r.uti)}</span><small>Ventas ${money(r.ven)} − gastos ${money(r.gasT)} = utilidad ${money(r.uti)}<br>${gu?'En caja '+money(r.cont)+' · ':''}<b class="${cl}" style="display:inline">${t}</b>${r.c.a?' · abrió '+hhmm(r.c.a)+(r.c.z?' · cerró '+hhmm(r.c.z):''):''}</small></button>`}).join('')
+    :'<div class="empty">Aún no hay días registrados</div>';
 }
 $('cHist').addEventListener('click',e=>{const b=e.target.closest('[data-cd]');if(!b)return;setDay(b.dataset.cd);window.scrollTo(0,0)});
 function saveCorte(fn){const c=structuredClone(cur());fn(c);delete c.g;st.cortes[sel]=c;store();encC(sel);drawCorteCalc()}
@@ -646,8 +653,8 @@ $('cClr').addEventListener('click',()=>confirmBox('¿Limpiar el conteo?','Se bor
 $('cCopy').addEventListener('click',()=>{
   const r=corteOf(sel);
   copy(['Corte de caja · '+(st.negocio?st.negocio+' · ':'')+dname(sel),...DEN.filter(d=>r.c.c[d.k]).map(d=>d.t+' '+d.n+' × '+r.c.c[d.k]+' = '+money(r.c.c[d.k]*d.v)),
-    'Efectivo contado: '+money(r.cont),'Fondo inicial: '+money(r.f),'Ventas: '+money(r.ven),'Gastos de la caja: '+money(r.gas),'Debe haber: '+money(r.esp),
-    Math.abs(r.dif)<0.01?'Cuadra exacto':(r.dif>0?'Sobra: ':'Falta: ')+money(Math.abs(r.dif)),'Entrega (sin fondo): '+money(r.ent)].join('\n'),'Corte copiado');
+    'Ventas: '+money(r.ven)+' − gastos: '+money(r.gasT)+' = utilidad: '+money(r.uti),'Efectivo contado: '+money(r.cont),'Fondo inicial: '+money(r.f),'Ventas: '+money(r.ven),'Gastos de la caja: '+money(r.gas),'Debe haber: '+money(r.esp),
+    !(r.cont>0)?'Sin corte':Math.abs(r.dif)<0.01?'Cuadra exacto':(r.dif>0?'Sobra: ':'Falta: ')+money(Math.abs(r.dif)),'Entrega (sin fondo): '+money(r.ent)].join('\n'),'Corte copiado');
 });
 
 /* ---------- tablero ---------- */
