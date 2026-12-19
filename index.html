@@ -156,15 +156,15 @@ body.out nav,body.out main,body.out header{display:none}
 </section>
 <section>
   <h2>Venta del día sin detalle</h2>
-  <p class="note" style="margin-top:0">¿Un día no pudiste registrar cada venta (se te olvidó el teléfono, no servía la app)? Escribe solo el total que vendiste ese día.</p>
+  <p class="note" style="margin-top:0">¿Un día no pudiste registrar cada venta (se te olvidó el teléfono, no servía la app)? Escribe solo el total de ventas de ese día.</p>
   <label for="tdFecha">Día</label><input id="tdFecha" type="date">
-  <label for="tdMonto">Total vendido ese día</label><input id="tdMonto" class="big" type="number" inputmode="decimal" min="0" placeholder="0">
+  <label for="tdMonto">Total de ventas de ese día</label><input id="tdMonto" class="big" type="number" inputmode="decimal" min="0" placeholder="0">
   <button class="save" style="width:100%;margin-top:12px" id="tdSave">Guardar total del día</button>
 </section>
 <section>
   <h2>Ventas del día</h2>
   <div class="dayrow"><label for="dV">Día</label><input class="dpick" id="dV" type="date"><button class="hoy">Hoy</button></div>
-  <div class="stats"><div class="stat"><span>Total vendido</span><b id="vTot">$0</b></div><div class="stat"><span>Ventas</span><b id="vN">0</b></div></div>
+  <div class="stats"><div class="stat"><span>Ventas del día</span><b id="vTot">$0</b></div><div class="stat"><span>Ventas</span><b id="vN">0</b></div></div>
   <div id="vItems"></div>
   <h3>Detalle</h3>
   <div id="vList"></div>
@@ -192,10 +192,10 @@ body.out nav,body.out main,body.out header{display:none}
   <div class="dayrow" id="gDiaRow" style="margin-top:10px"><label for="dG">Día</label><input class="dpick" id="dG" type="date"><button class="hoy">Hoy</button></div>
   <p class="note" id="gRango" style="margin:8px 0;font-weight:700"></p>
   <div class="stats">
-    <div class="stat hi"><span>Gastado</span><b id="gTot">$0</b></div>
+    <div class="stat hi"><span>Gastos</span><b id="gTot">$0</b></div>
     <div class="stat"><span>Salió de la caja</span><b id="gCajaT">$0</b></div>
-    <div class="stat"><span>Vendido</span><b id="gVen">$0</b></div>
-    <div class="stat"><span>Te queda (vendido − gastado)</span><b id="gQueda">$0</b></div>
+    <div class="stat"><span>Ventas</span><b id="gVen">$0</b></div>
+    <div class="stat"><span>Utilidad (ventas − gastos)</span><b id="gQueda">$0</b></div>
   </div>
   <div id="gCats"></div>
   <h3>Gasto por gasto</h3>
@@ -634,7 +634,7 @@ function drawTab(){
   $('iBar').style.width=pct+'%';$('iInv').textContent=money(inv);$('iAcu').textContent=money(acu);
   $('iTitle').textContent=inv>0?'Recuperación de la inversión: '+Math.round(pct)+'%':'Recuperación de la inversión';
   if(inv<=0){$('iFalL').textContent='Registra tu inversión en Gastos';$('iFal').textContent=''}
-  else if(acu>=inv){$('iFalL').textContent='¡Inversión recuperada! Ganancia extra';$('iFal').textContent=money(acu-inv)}
+  else if(acu>=inv){$('iFalL').textContent='¡Inversión recuperada! Utilidad extra';$('iFal').textContent=money(acu-inv)}
   else{$('iFalL').textContent='Falta por recuperar';$('iFal').textContent=money(inv-acu)}
   const days={};S.forEach(v=>{const k=dayOf(v);(days[k]=days[k]||{v:0,g:0}).v+=v.t});G.forEach(g=>{(days[g.d]=days[g.d]||{v:0,g:0}).g+=g.monto});
   const dk=Object.keys(days).sort().reverse(),mx=Math.max(1,...dk.map(k=>Math.max(days[k].v,days[k].g)));
