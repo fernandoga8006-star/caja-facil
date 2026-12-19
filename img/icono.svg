@@ -1,1 +1,24 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#b3261e"/><rect x="96" y="208" width="320" height="200" rx="28" fill="#fff"/><rect x="136" y="112" width="240" height="120" rx="20" fill="#f3e1d2"/><rect x="164" y="140" width="184" height="64" rx="10" fill="#1f7a3a"/><text x="256" y="190" font-family="Arial,Helvetica,sans-serif" font-size="52" font-weight="700" fill="#fff" text-anchor="middle">$</text><circle cx="168" cy="268" r="18" fill="#b3261e"/><circle cx="232" cy="268" r="18" fill="#b3261e"/><circle cx="296" cy="268" r="18" fill="#b3261e"/><circle cx="168" cy="326" r="18" fill="#b3261e"/><circle cx="232" cy="326" r="18" fill="#b3261e"/><circle cx="296" cy="326" r="18" fill="#b3261e"/><rect x="336" y="250" width="44" height="94" rx="12" fill="#f2b705"/><rect x="96" y="372" width="320" height="36" rx="0" fill="#f3e1d2"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<rect width="512" height="512" rx="112" fill="#b3261e"/>
+<g transform="translate(46 40) scale(.82)">
+<!-- ticket -->
+<path d="M300 70h84v170h-84z" fill="#fff"/>
+<rect x="314" y="88" width="56" height="8" rx="4" fill="#e0c9b8"/><rect x="314" y="106" width="40" height="8" rx="4" fill="#e0c9b8"/><rect x="314" y="124" width="50" height="8" rx="4" fill="#e0c9b8"/>
+<!-- pantalla -->
+<rect x="104" y="112" width="176" height="92" rx="16" fill="#3b201a"/>
+<rect x="118" y="126" width="148" height="64" rx="10" fill="#5fd38a"/>
+<text x="192" y="174" font-family="Arial,Helvetica,sans-serif" font-size="46" font-weight="700" fill="#14532d" text-anchor="middle">$</text>
+<rect x="176" y="204" width="32" height="24" fill="#3b201a"/>
+<!-- cuerpo -->
+<path d="M96 228h320l26 150H70z" fill="#fff"/>
+<g fill="#b3261e">
+<rect x="124" y="250" width="44" height="26" rx="8"/><rect x="180" y="250" width="44" height="26" rx="8"/><rect x="236" y="250" width="44" height="26" rx="8"/>
+<rect x="118" y="290" width="48" height="28" rx="8"/><rect x="178" y="290" width="48" height="28" rx="8"/><rect x="238" y="290" width="48" height="28" rx="8"/>
+<rect x="112" y="332" width="52" height="28" rx="8"/><rect x="176" y="332" width="52" height="28" rx="8"/><rect x="240" y="332" width="52" height="28" rx="8"/>
+</g>
+<rect x="312" y="250" width="80" height="110" rx="12" fill="#f2b705"/>
+<!-- cajón -->
+<rect x="56" y="378" width="400" height="66" rx="14" fill="#f3e1d2"/>
+<rect x="216" y="402" width="80" height="16" rx="8" fill="#b3261e"/>
+</g>
+</svg>
