@@ -88,6 +88,10 @@ textarea{font-size:14px;font-weight:500;min-height:90px}
 .den div{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 8px;align-items:center;background:var(--cin);border-radius:12px;padding:8px}
 .den label{margin:0;font-size:18px;min-width:56px}
 .den input{font-size:20px;padding:6px 8px;background:var(--card)}
+.jor{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;border:2px solid var(--line)}
+.jor b{font-size:20px;display:block}.jor small{color:var(--soft);font-size:14px;display:block;line-height:1.3}
+.jor.on{border-color:var(--okb);background:light-dark(#eaf6ee,#16301f)}.jor.vie{border-color:var(--red)}
+.jor button{background:var(--cin)}.jor .ab{background:var(--okb);color:#fff;font-size:18px;min-height:52px}
 .enCaja{margin-top:14px;padding:14px;border-radius:14px;background:var(--red);color:#fff;display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-weight:700;font-size:20px}
 .enCaja b{font-size:40px;line-height:1}
 .cEst{text-align:center;font-weight:700;margin:8px 0 0;color:var(--soft)}.cEst.ok{color:var(--ok)}.cEst.pend{color:var(--red2)}
@@ -149,6 +153,7 @@ body.out nav,body.out main,body.out header{display:none}
 <main>
 
 <div class="page" id="pg-ventas">
+<section class="jor" id="jor"></section>
 <section>
   <h2>Nuevo pedido</h2>
   <div id="prods"></div>
@@ -218,6 +223,8 @@ body.out nav,body.out main,body.out header{display:none}
 <section>
   <h2>Mi negocio</h2>
   <label for="biz">Nombre del negocio</label><input id="biz" placeholder="Ej. Ponches Doña Mary">
+  <label for="hc">Si se te olvida abrir caja, lo vendido antes de esta hora cuenta para el día anterior</label><select id="hc"></select>
+  <p class="note">Ejemplo: si cierras a las 3 am, elige 8 am. Lo mejor es tocar “Abrir caja” y “Cerrar caja” cada día.</p>
 </section>
 <section>
   <h2>Productos y precios</h2>
@@ -345,6 +352,12 @@ body.out nav,body.out main,body.out header{display:none}
   <label class="chk" id="eCajaL"><input id="eCaja" type="checkbox"> Se pagó con dinero de la caja</label>
   <div class="tools"><button id="eNo">Cancelar</button><button class="save" id="eOk">Guardar cambios</button></div>
 </dialog>
+<dialog id="jDlg">
+  <h2>Abrir caja</h2>
+  <p id="jTxt"></p>
+  <label for="jFondo">¿Con cuánto cambio (fondo) empiezas?</label><input id="jFondo" class="big" type="number" inputmode="decimal" min="0" placeholder="0">
+  <div class="tools"><button id="jNo">Cancelar</button><button class="save" id="jOk">Abrir caja</button></div>
+</dialog>
 <dialog id="cfm">
   <h2 id="cfmT">¿Quitar?</h2>
   <p id="cfmP"></p>
@@ -368,7 +381,13 @@ const dkey=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const kdate=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
 const dname=k=>kdate(k).toLocaleDateString('es-MX',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
 const dshort=k=>kdate(k).toLocaleDateString('es-MX',{weekday:'short',day:'numeric',month:'short'});
-const today=()=>dkey(new Date());
+const HC=()=>{const h=Number(st&&st.horaCierre);return h>=0&&h<=12?h:8};
+const diaAuto=()=>{const d=new Date();if(d.getHours()<HC())d.setDate(d.getDate()-1);return dkey(d)};
+/* día de trabajo: si la caja está abierta, todo cuenta para el día en que se abrió (aunque pase de las 12) */
+function jornadaAbierta(){const k=Object.keys(st.cortes).filter(k=>st.cortes[k].a&&!st.cortes[k].z).sort().pop();return k&&Date.now()-new Date(st.cortes[k].a)<20*36e5?k:null}
+const jornadasOlvidadas=()=>Object.keys(st.cortes).filter(k=>st.cortes[k].a&&!st.cortes[k].z&&k!==jornadaAbierta()).sort();
+const today=()=>jornadaAbierta()||diaAuto();
+const hhmm=t=>t?new Date(t).toLocaleTimeString('es-MX',{hour:'numeric',minute:'2-digit'}):'';
 
 /* ---------- datos ---------- */
 const DEF={v:4,negocio:'',prices:{},names:{},list:[],sales:[],cortes:{},gastos:[]};
@@ -456,8 +475,8 @@ $('save').addEventListener('click',()=>{
   const t=total();if(t<=0)return;
   const paid=parseFloat($('paid').value),d=new Date(),qq={},pr={};
   Object.keys(q).forEach(k=>{if(q[k]>0){qq[k]=q[k];pr[k]=st.prices[k]||0}});
-  st.sales.push({id:nuevoId(),d:dkey(d),t,q:qq,pr,nm:Object.fromEntries(Object.keys(qq).map(k=>[k,nm(k)])),paid:isNaN(paid)?0:paid,h:d.toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'})});
-  store();encV(st.sales[st.sales.length-1]);resetOrder();setDay(dkey(d));toast('Venta guardada ✓');
+  st.sales.push({id:nuevoId(),d:today(),t,q:qq,pr,nm:Object.fromEntries(Object.keys(qq).map(k=>[k,nm(k)])),paid:isNaN(paid)?0:paid,h:d.toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'})});
+  store();encV(st.sales[st.sales.length-1]);resetOrder();setDay(today());toast('Venta guardada ✓');
 });
 const saleName=(v,k)=>(v.nm&&v.nm[k])||nm(k);
 function prodTotals(sales){
@@ -598,6 +617,7 @@ function drawCorteCalc(){
   if(Math.abs(r.dif)<0.01){el.className='change';$('cDifL').textContent='Cuadra exacto';$('cDifV').textContent='✓'}
   else if(r.dif>0){el.className='change';$('cDifL').textContent='Sobra';$('cDifV').textContent=money(r.dif)}
   else{el.className='change bad';$('cDifL').textContent='Falta';$('cDifV').textContent=money(-r.dif)}
+  const abierta=r.c.a&&!r.c.z;$('cSave').textContent=abierta?'Cerrar caja y guardar corte':'Guardar corte';
   const e=$('cEst'),g=r.c.g;
   if(g){e.className='cEst ok';e.textContent='✓ Corte guardado'+(g.length>10&&!g.endsWith('T23:59:00')?' a las '+new Date(g).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'}):'')}
   else if(r.cont>0){e.className='cEst pend';e.textContent='Falta guardar: toca “Guardar corte”'}
@@ -607,7 +627,7 @@ function drawCorteCalc(){
 function drawCorteHist(){
   const ks=Object.keys(st.cortes).filter(k=>st.cortes[k].g&&cTotal(st.cortes[k])>0).sort().reverse();
   $('cHist').innerHTML=ks.length?ks.map(k=>{const r=corteOf(k),ok=Math.abs(r.dif)<0.01;
-    return `<button class="chist" data-cd="${k}"><b>${esc(dname(k))}</b><span class="en">${money(r.cont)}</span><small>En caja ${money(r.cont)} · ventas ${money(r.ven)} · gastos de caja ${money(r.gas)} · fondo ${money(r.f)} · <span class="${ok||r.dif>0?'pos':'neg'}">${ok?'Cuadra':r.dif>0?'Sobra '+money(r.dif):'Falta '+money(-r.dif)}</span></small></button>`}).join('')
+    return `<button class="chist" data-cd="${k}"><b>${esc(dname(k))}</b><span class="en">${money(r.cont)}</span><small>${r.c.a?'Abrió '+hhmm(r.c.a)+(r.c.z?' · cerró '+hhmm(r.c.z):'')+' · ':''}En caja ${money(r.cont)} · ventas ${money(r.ven)} · gastos de caja ${money(r.gas)} · fondo ${money(r.f)} · <span class="${ok||r.dif>0?'pos':'neg'}">${ok?'Cuadra':r.dif>0?'Sobra '+money(r.dif):'Falta '+money(-r.dif)}</span></small></button>`}).join('')
     :'<div class="empty">Aún no guardas ningún corte</div>';
 }
 $('cHist').addEventListener('click',e=>{const b=e.target.closest('[data-cd]');if(!b)return;setDay(b.dataset.cd);window.scrollTo(0,0)});
@@ -615,14 +635,14 @@ function saveCorte(fn){const c=structuredClone(cur());fn(c);delete c.g;st.cortes
 $('cSave').addEventListener('click',()=>{
   const c=structuredClone(cur());
   if(!(cTotal(c)>0)){toast('Primero escribe cuántos billetes y monedas hay');return}
-  c.g=new Date().toISOString();st.cortes[sel]=c;store();encC(sel);drawCorteCalc();toast('Corte guardado ✓ '+money(cTotal(c)));
+  const cerrar=c.a&&!c.z;c.g=new Date().toISOString();if(cerrar)c.z=c.g;st.cortes[sel]=c;store();encC(sel);drawCorteCalc();drawJor();drawHeader();toast((cerrar?'Caja cerrada y corte guardado ✓ ':'Corte guardado ✓ ')+money(cTotal(c)));
 });
 $('pg-corte').addEventListener('input',e=>{
   const k=e.target.dataset.c;if(!k)return;
   saveCorte(c=>{const n=parseInt(e.target.value,10);if(n>0)c.c[k]=n;else delete c.c[k]});
 });
 $('fondo').addEventListener('input',()=>saveCorte(c=>{const v=parseFloat($('fondo').value);c.f=v>0?v:0}));
-$('cClr').addEventListener('click',()=>confirmBox('¿Limpiar el conteo?','Se borra el conteo de billetes y monedas de este día. Las ventas no se tocan.',()=>{delete st.cortes[sel];store();encC(sel);drawCorte();toast('Conteo limpio')}));
+$('cClr').addEventListener('click',()=>confirmBox('¿Limpiar el conteo?','Se borra el conteo de billetes y monedas de este día. Las ventas no se tocan.',()=>{const c=st.cortes[sel];if(c){c.c={};delete c.g;if(!c.a&&!c.f)delete st.cortes[sel]}store();encC(sel);drawCorte();drawJor();toast('Conteo limpio')},'Sí, limpiar'));
 $('cCopy').addEventListener('click',()=>{
   const r=corteOf(sel);
   copy(['Corte de caja · '+(st.negocio?st.negocio+' · ':'')+dname(sel),...DEN.filter(d=>r.c.c[d.k]).map(d=>d.t+' '+d.n+' × '+r.c.c[d.k]+' = '+money(r.c.c[d.k]*d.v)),
@@ -682,7 +702,29 @@ $('tdSave').addEventListener('click',()=>{
     st.sales.push(v);store();encV(v);$('tdMonto').value='';setDay(d);toast('Total del día guardado ✓');
   },'Sí, guardar');
 });
-function drawAll(){drawHeader();drawProds();drawGForm();$('gFecha').value=today();$('tdFecha').value=today();setDay(sel);drawProdForm();drawTab()}
+function drawJor(){
+  const k=jornadaAbierta(),old=jornadasOlvidadas(),el=$('jor');
+  if(old.length){const o=old[old.length-1];el.className='jor vie';el.innerHTML=`<div><b>⚠ Quedó abierta la caja del ${esc(dname(o))}</b><small>Ciérrala para que no se revuelvan los días.</small></div><button data-jc="${o}">Cerrar esa caja</button>`;return}
+  if(k){const c=st.cortes[k];el.className='jor on';el.innerHTML=`<div><b>Caja abierta</b><small>Día de trabajo: <b style="display:inline;font-size:inherit">${esc(dname(k))}</b><br>Abrió a las ${hhmm(c.a)}${c.f?' · fondo '+money(c.f):''}. Todo lo que vendas cuenta para este día aunque pase de las 12.</small></div><button data-jc="${k}">Cerrar caja</button>`}
+  else{el.className='jor';el.innerHTML=`<div><b>Caja cerrada</b><small>Al empezar a vender toca “Abrir caja”.</small></div><button class="ab" id="jAbrir">Abrir caja</button>`}
+}
+$('jor').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.jc){location.hash='#corte';setTimeout(()=>{setDay(b.dataset.jc);toast('Cuenta el dinero y toca “Cerrar caja”')},50);return}
+  if(b.id==='jAbrir'){const d=diaAuto(),c=st.cortes[d];
+    $('jTxt').textContent='Día de trabajo: '+dname(d)+'.'+(c&&c.z?' Este día ya se había cerrado; se vuelve a abrir.':'');
+    $('jFondo').value=c&&c.f?c.f:'';$('jDlg').showModal()}
+});
+$('jNo').addEventListener('click',()=>$('jDlg').close());
+$('jOk').addEventListener('click',()=>{
+  const d=diaAuto(),c=st.cortes[d]||{c:{},f:0},f=parseFloat($('jFondo').value);
+  c.a=c.a&&c.z?c.a:(c.a||new Date().toISOString());delete c.z;delete c.g;if(f>=0)c.f=f;
+  st.cortes[d]=c;store();encC(d);$('jDlg').close();drawHeader();drawJor();setDay(d);toast('Caja abierta ✓');
+});
+const hcSel=$('hc');hcSel.innerHTML=Array.from({length:13},(_,h)=>`<option value="${h}">${h===0?'12 de la noche':h===12?'12 del día':h+' am'}</option>`).join('');
+hcSel.addEventListener('change',()=>{st.horaCierre=+hcSel.value;store();encP();drawHeader();drawJor();toast('Guardado')});
+setInterval(()=>{drawHeader();drawJor()},60000);
+function drawAll(){$('hc').value=String(HC());drawJor();drawHeader();drawProds();drawGForm();$('gFecha').value=today();$('tdFecha').value=today();setDay(sel);drawProdForm();drawTab()}
 /* ================= nube (Supabase) ================= */
 let KR='caja-facil-rech',cola={},rech=[],subiendo=false,susp=false,tmr=null,descargando=false,ultimaBajada=0;
 const RECOV=/type=recovery/.test(location.hash);
@@ -702,8 +744,8 @@ function filaV(v,borrado){
   return{user_id:UID,id:Number(v.id),fecha:dayOf(v),hora:v.h||null,total:t,pago:r2(Math.max(0,Number(v.paid)||0)),items,borrado:!!borrado};
 }
 const filaG=(g,borrado)=>({user_id:UID,id:Number(g.id),tipo:g.tipo==='inv'?'inversion':'gasto',fecha:g.d,categoria:g.cat||'Otro',descripcion:g.desc||'',monto:r2(g.monto),de_caja:!!g.caja,borrado:!!borrado});
-const filaC=k=>{const c=st.cortes[k]||{c:{},f:0};return{user_id:UID,fecha:k,conteo:c.c||{},fondo:r2(c.f||0),contado:r2(cTotal(c)),guardado:c.g&&c.g.length>19?c.g:(c.g?new Date(c.g).toISOString():null),actualizado:new Date().toISOString()}};
-const filaP=()=>({negocio:(st.negocio||'').slice(0,120),productos:st.list.map(id=>({id,nombre:nm(id),precio:st.prices[id]||0})),actualizado:new Date().toISOString()});
+const filaC=k=>{const c=st.cortes[k]||{c:{},f:0};return{user_id:UID,fecha:k,conteo:c.c||{},fondo:r2(c.f||0),contado:r2(cTotal(c)),guardado:c.g?new Date(c.g).toISOString():null,abre:c.a||null,cierra:c.z||null,actualizado:new Date().toISOString()}};
+const filaP=()=>({negocio:(st.negocio||'').slice(0,120),productos:st.list.map(id=>({id,nombre:nm(id),precio:st.prices[id]||0})),hora_cierre:HC(),actualizado:new Date().toISOString()});
 
 /* fila de la base → local */
 function deV(r){
@@ -712,7 +754,9 @@ function deV(r){
   return v;
 }
 const deG=r=>({id:Number(r.id),tipo:r.tipo==='inversion'?'inv':'gasto',d:r.fecha,cat:r.categoria,desc:r.descripcion||'',monto:Number(r.monto),caja:!!r.de_caja});
+const deC=r=>{const c={c:r.conteo||{},f:Number(r.fondo)||0};if(r.guardado)c.g=r.guardado;if(r.abre)c.a=r.abre;if(r.cierra)c.z=r.cierra;return c};
 function deP(t,r){
+  if(r.hora_cierre!=null)t.horaCierre=Number(r.hora_cierre);
   t.negocio=r.negocio||'';t.list=[];
   (Array.isArray(r.productos)?r.productos:[]).forEach(p=>{if(!p||p.id==null)return;const id=String(p.id);t.list.push(id);t.names[id]=p.nombre||id;t.prices[id]=Number(p.precio)||0});
 }
@@ -778,7 +822,7 @@ function aplicarCola(t){
   Object.values(cola).forEach(e=>{const r=e.r;
     if(e.t==='v'){t.sales=t.sales.filter(x=>x.id!==r.id);if(!r.borrado)t.sales.push(deV(r))}
     else if(e.t==='g'){t.gastos=t.gastos.filter(x=>x.id!==r.id);if(!r.borrado)t.gastos.push(deG(r))}
-    else if(e.t==='c'){if(Object.keys(r.conteo||{}).length||r.fondo>0)t.cortes[r.fecha]={c:r.conteo,f:r.fondo,...(r.guardado?{g:r.guardado}:{})};else delete t.cortes[r.fecha]}
+    else if(e.t==='c'){if(Object.keys(r.conteo||{}).length||r.fondo>0||r.guardado||r.abre)t.cortes[r.fecha]=deC(r);else delete t.cortes[r.fecha]}
     else if(e.t==='p')deP(t,r);
   });
 }
@@ -787,16 +831,16 @@ async function descargar(){
   descargando=true;const uid=UID;
   try{
     const[pf,vs,gs,cs]=await Promise.all([
-      sb.from('perfiles').select('negocio,productos,activo').eq('user_id',uid).maybeSingle().then(r=>{if(r.error)throw r.error;return r.data}),
+      sb.from('perfiles').select('negocio,productos,activo,hora_cierre').eq('user_id',uid).maybeSingle().then(r=>{if(r.error)throw r.error;return r.data}),
       todas('ventas','id,fecha,hora,total,pago,items,borrado','id'),
       todas('gastos','id,tipo,fecha,categoria,descripcion,monto,de_caja,borrado','id'),
-      todas('cortes','fecha,conteo,fondo,guardado','fecha')]);
+      todas('cortes','fecha,conteo,fondo,guardado,abre,cierra','fecha')]);
     if(uid!==UID)return false;
     const t=structuredClone(DEF);t.names={...st.names};t.prices={...st.prices};
-    if(pf)deP(t,pf);else{t.negocio=st.negocio;t.list=st.list.slice()}
+    if(pf)deP(t,pf);else{t.negocio=st.negocio;t.list=st.list.slice();t.horaCierre=st.horaCierre}
     t.sales=vs.filter(r=>!r.borrado).map(deV);
     t.gastos=gs.filter(r=>!r.borrado).map(deG);
-    cs.forEach(r=>{const c=r.conteo||{};if(Object.keys(c).length||Number(r.fondo)>0)t.cortes[r.fecha]={c,f:Number(r.fondo)||0,...(r.guardado?{g:r.guardado}:{})}});
+    cs.forEach(r=>{if(Object.keys(r.conteo||{}).length||Number(r.fondo)>0||r.guardado||r.abre)t.cortes[r.fecha]=deC(r)});
     aplicarCola(t);
     t.sales.sort((a,b)=>a.id-b.id);t.gastos.sort((a,b)=>a.id-b.id);
     st=t;store();redibujar();ultimaBajada=Date.now();
@@ -806,7 +850,7 @@ async function descargar(){
   finally{descargando=false}
 }
 function redibujar(){
-  drawHeader();drawProds();setDay(sel);drawTab();
+  $('hc').value=String(HC());drawJor();drawHeader();drawProds();setDay(sel);drawTab();
   if(location.hash!=='#productos')drawProdForm();
 }
 
@@ -889,7 +933,7 @@ async function entrar(session,forzar){
   const u=session.user;
   if(UID===u.id&&!forzar)return;
   UID=u.id;EMAIL=u.email||'';K='caja-facil-v1:'+UID;KQ='caja-facil-cola:'+UID;KR='caja-facil-rech:'+UID;
-  st=normalize(lsGet(K,null));cola=lsGet(KQ,{});rech=lsGet(KR,[]);susp=false;
+  st=normalize(lsGet(K,null));cola=lsGet(KQ,{});rech=lsGet(KR,[]);susp=false;sel=today();
   if(!st.negocio&&u.user_metadata&&u.user_metadata.negocio)st.negocio=u.user_metadata.negocio;
   $('uEm').textContent=EMAIL;
   mostrar('app');drawAll();route();estado();
