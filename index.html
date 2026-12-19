@@ -88,6 +88,11 @@ textarea{font-size:14px;font-weight:500;min-height:90px}
 .den div{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 8px;align-items:center;background:var(--cin);border-radius:12px;padding:8px}
 .den label{margin:0;font-size:18px;min-width:56px}
 .den input{font-size:20px;padding:6px 8px;background:var(--card)}
+.enCaja{margin-top:14px;padding:14px;border-radius:14px;background:var(--red);color:#fff;display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-weight:700;font-size:20px}
+.enCaja b{font-size:40px;line-height:1}
+.cEst{text-align:center;font-weight:700;margin:8px 0 0;color:var(--soft)}.cEst.ok{color:var(--ok)}.cEst.pend{color:var(--red2)}
+.chist{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;width:100%;text-align:start;background:none;border-bottom:1px solid var(--line);border-radius:0;padding:10px 2px;font-weight:500;min-height:0}
+.chist .en{font-size:24px;font-weight:800;text-align:end}.chist small{color:var(--soft);grid-column:1/-1}
 .den small{grid-column:1/-1;min-height:1.4em;color:var(--soft);text-align:end;font-size:14px}
 .addp{width:100%;margin-top:10px;background:none;border:2px dashed var(--line);color:var(--red2)}
 .prow{background:var(--cin);border-radius:12px;padding:10px;margin-top:10px;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:0 8px}
@@ -243,25 +248,28 @@ body.out nav,body.out main,body.out header{display:none}
 <section>
   <h2>Corte de caja</h2>
   <div class="dayrow"><label for="dC">Día</label><input class="dpick" id="dC" type="date"><button class="hoy">Hoy</button></div>
-  <p class="note" style="margin:0 0 4px">Escribe cuántas piezas tienes de cada una.</p>
+  <p class="note" style="margin:0 0 4px">Cuenta el dinero y escribe cuántas piezas tienes de cada una.</p>
   <h3>Billetes</h3><div class="den" id="cBil"></div>
   <h3>Monedas</h3><div class="den" id="cMon"></div>
+  <div class="enCaja"><span>Total en caja</span><b id="cCaja">$0</b></div>
   <label for="fondo">Fondo con el que empezaste (cambio inicial)</label>
   <input id="fondo" type="number" inputmode="decimal" min="0" placeholder="0">
   <div style="margin-top:12px">
     <div class="row"><span>Fondo inicial</span><b id="cFon">$0</b></div>
     <div class="row"><span>+ Ventas del día</span><b id="cVen">$0</b></div>
     <div class="row"><span>− Gastos pagados de la caja</span><b id="cGas">$0</b></div>
-    <div class="row"><span>= Debe haber</span><b id="cEsp">$0</b></div>
-    <div class="row"><span>Efectivo contado</span><b id="cCont">$0</b></div>
+    <div class="row"><span>= Debe haber en caja</span><b id="cEsp">$0</b></div>
+    <div class="row"><span>Hay en caja (contado)</span><b id="cCont">$0</b></div>
     <div class="change" id="cDif"><span id="cDifL">Cuadra</span><b id="cDifV">$0</b></div>
-    <div class="row" style="margin-top:8px"><span>Entregas (contado − fondo)</span><b id="cEnt">$0</b></div>
+    <div class="row" style="margin-top:8px"><span>Para entregar (en caja − fondo)</span><b id="cEnt">$0</b></div>
   </div>
+  <button class="save" style="width:100%;margin-top:14px" id="cSave">Guardar corte</button>
+  <p class="cEst" id="cEst"></p>
   <div class="tools"><button id="cCopy">Copiar corte</button><button id="cClr">Limpiar conteo</button></div>
-  <p class="note">El corte se guarda solo para cada día.</p>
 </section>
 <section>
-  <h2>Entregas de cuentas por día</h2>
+  <h2>Cortes guardados por día</h2>
+  <p class="note" style="margin-top:0">Toca un día para ver su conteo.</p>
   <div id="cHist"></div>
 </section>
 </div>
@@ -363,11 +371,12 @@ const dshort=k=>kdate(k).toLocaleDateString('es-MX',{weekday:'short',day:'numeri
 const today=()=>dkey(new Date());
 
 /* ---------- datos ---------- */
-const DEF={v:3,negocio:'',prices:{},names:{},list:[],sales:[],cortes:{},gastos:[]};
+const DEF={v:4,negocio:'',prices:{},names:{},list:[],sales:[],cortes:{},gastos:[]};
 let st=structuredClone(DEF);
 function normalize(s){
   if(!s||!s.prices)return structuredClone(DEF);
-  s.v=3;s.names=s.names||{};s.list=s.list||Object.keys(s.prices);s.sales=s.sales||[];s.cortes=s.cortes||{};s.gastos=s.gastos||[];s.negocio=s.negocio||'';
+  if(!(s.v>=4)){Object.keys(s.cortes||{}).forEach(k=>{const c=s.cortes[k];if(c&&!c.g&&c.c&&Object.values(c.c).some(n=>n>0))c.g=k+'T23:59:00'})}
+  s.v=4;s.names=s.names||{};s.list=s.list||Object.keys(s.prices);s.sales=s.sales||[];s.cortes=s.cortes||{};s.gastos=s.gastos||[];s.negocio=s.negocio||'';
   return s;
 }
 const store=()=>{try{localStorage.setItem(K,JSON.stringify(st))}catch(e){toast('No se pudo guardar')}};
@@ -583,21 +592,31 @@ function corteOf(k){
 function drawCorteCalc(){
   const r=corteOf(sel);
   DEN.forEach(d=>{const s=$('s-'+d.k);if(s){const n=r.c.c[d.k]||0;s.textContent=n?money(n*d.v):''}});
+  $('cCaja').textContent=money(r.cont);
   $('cFon').textContent=money(r.f);$('cVen').textContent=money(r.ven);$('cGas').textContent=money(r.gas);$('cEsp').textContent=money(r.esp);$('cCont').textContent=money(r.cont);$('cEnt').textContent=money(r.ent);
   const el=$('cDif');
   if(Math.abs(r.dif)<0.01){el.className='change';$('cDifL').textContent='Cuadra exacto';$('cDifV').textContent='✓'}
   else if(r.dif>0){el.className='change';$('cDifL').textContent='Sobra';$('cDifV').textContent=money(r.dif)}
   else{el.className='change bad';$('cDifL').textContent='Falta';$('cDifV').textContent=money(-r.dif)}
+  const e=$('cEst'),g=r.c.g;
+  if(g){e.className='cEst ok';e.textContent='✓ Corte guardado'+(g.length>10&&!g.endsWith('T23:59:00')?' a las '+new Date(g).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'}):'')}
+  else if(r.cont>0){e.className='cEst pend';e.textContent='Falta guardar: toca “Guardar corte”'}
+  else{e.className='cEst';e.textContent=''}
   drawCorteHist();
 }
 function drawCorteHist(){
-  const ks=Object.keys(st.cortes).filter(k=>cTotal(st.cortes[k])>0).sort().reverse();
+  const ks=Object.keys(st.cortes).filter(k=>st.cortes[k].g&&cTotal(st.cortes[k])>0).sort().reverse();
   $('cHist').innerHTML=ks.length?ks.map(k=>{const r=corteOf(k),ok=Math.abs(r.dif)<0.01;
-    const det=DEN.filter(d=>r.c.c[d.k]).map(d=>r.c.c[d.k]+'×'+d.n).join(' · ');
-    return `<div class="item" style="grid-template-columns:minmax(0,1fr) auto"><div><b>${esc(dname(k))}</b><br><small>${esc(det)}</small></div><div style="text-align:end"><b>${money(r.ent)}</b><br><small class="${ok?'pos':r.dif>0?'pos':'neg'}">${ok?'Cuadra':r.dif>0?'Sobra '+money(r.dif):'Falta '+money(-r.dif)}</small></div></div>`}).join('')
-    :'<div class="empty">Aún no hay cortes</div>';
+    return `<button class="chist" data-cd="${k}"><b>${esc(dname(k))}</b><span class="en">${money(r.cont)}</span><small>En caja ${money(r.cont)} · ventas ${money(r.ven)} · gastos de caja ${money(r.gas)} · fondo ${money(r.f)} · <span class="${ok||r.dif>0?'pos':'neg'}">${ok?'Cuadra':r.dif>0?'Sobra '+money(r.dif):'Falta '+money(-r.dif)}</span></small></button>`}).join('')
+    :'<div class="empty">Aún no guardas ningún corte</div>';
 }
-function saveCorte(fn){const c=structuredClone(cur());fn(c);st.cortes[sel]=c;store();encC(sel);drawCorteCalc()}
+$('cHist').addEventListener('click',e=>{const b=e.target.closest('[data-cd]');if(!b)return;setDay(b.dataset.cd);window.scrollTo(0,0)});
+function saveCorte(fn){const c=structuredClone(cur());fn(c);delete c.g;st.cortes[sel]=c;store();encC(sel);drawCorteCalc()}
+$('cSave').addEventListener('click',()=>{
+  const c=structuredClone(cur());
+  if(!(cTotal(c)>0)){toast('Primero escribe cuántos billetes y monedas hay');return}
+  c.g=new Date().toISOString();st.cortes[sel]=c;store();encC(sel);drawCorteCalc();toast('Corte guardado ✓ '+money(cTotal(c)));
+});
 $('pg-corte').addEventListener('input',e=>{
   const k=e.target.dataset.c;if(!k)return;
   saveCorte(c=>{const n=parseInt(e.target.value,10);if(n>0)c.c[k]=n;else delete c.c[k]});
@@ -683,7 +702,7 @@ function filaV(v,borrado){
   return{user_id:UID,id:Number(v.id),fecha:dayOf(v),hora:v.h||null,total:t,pago:r2(Math.max(0,Number(v.paid)||0)),items,borrado:!!borrado};
 }
 const filaG=(g,borrado)=>({user_id:UID,id:Number(g.id),tipo:g.tipo==='inv'?'inversion':'gasto',fecha:g.d,categoria:g.cat||'Otro',descripcion:g.desc||'',monto:r2(g.monto),de_caja:!!g.caja,borrado:!!borrado});
-const filaC=k=>{const c=st.cortes[k]||{c:{},f:0};return{user_id:UID,fecha:k,conteo:c.c||{},fondo:r2(c.f||0),contado:r2(cTotal(c)),actualizado:new Date().toISOString()}};
+const filaC=k=>{const c=st.cortes[k]||{c:{},f:0};return{user_id:UID,fecha:k,conteo:c.c||{},fondo:r2(c.f||0),contado:r2(cTotal(c)),guardado:c.g&&c.g.length>19?c.g:(c.g?new Date(c.g).toISOString():null),actualizado:new Date().toISOString()}};
 const filaP=()=>({negocio:(st.negocio||'').slice(0,120),productos:st.list.map(id=>({id,nombre:nm(id),precio:st.prices[id]||0})),actualizado:new Date().toISOString()});
 
 /* fila de la base → local */
@@ -759,7 +778,7 @@ function aplicarCola(t){
   Object.values(cola).forEach(e=>{const r=e.r;
     if(e.t==='v'){t.sales=t.sales.filter(x=>x.id!==r.id);if(!r.borrado)t.sales.push(deV(r))}
     else if(e.t==='g'){t.gastos=t.gastos.filter(x=>x.id!==r.id);if(!r.borrado)t.gastos.push(deG(r))}
-    else if(e.t==='c'){if(Object.keys(r.conteo||{}).length||r.fondo>0)t.cortes[r.fecha]={c:r.conteo,f:r.fondo};else delete t.cortes[r.fecha]}
+    else if(e.t==='c'){if(Object.keys(r.conteo||{}).length||r.fondo>0)t.cortes[r.fecha]={c:r.conteo,f:r.fondo,...(r.guardado?{g:r.guardado}:{})};else delete t.cortes[r.fecha]}
     else if(e.t==='p')deP(t,r);
   });
 }
@@ -771,13 +790,13 @@ async function descargar(){
       sb.from('perfiles').select('negocio,productos,activo').eq('user_id',uid).maybeSingle().then(r=>{if(r.error)throw r.error;return r.data}),
       todas('ventas','id,fecha,hora,total,pago,items,borrado','id'),
       todas('gastos','id,tipo,fecha,categoria,descripcion,monto,de_caja,borrado','id'),
-      todas('cortes','fecha,conteo,fondo','fecha')]);
+      todas('cortes','fecha,conteo,fondo,guardado','fecha')]);
     if(uid!==UID)return false;
     const t=structuredClone(DEF);t.names={...st.names};t.prices={...st.prices};
     if(pf)deP(t,pf);else{t.negocio=st.negocio;t.list=st.list.slice()}
     t.sales=vs.filter(r=>!r.borrado).map(deV);
     t.gastos=gs.filter(r=>!r.borrado).map(deG);
-    cs.forEach(r=>{const c=r.conteo||{};if(Object.keys(c).length||Number(r.fondo)>0)t.cortes[r.fecha]={c,f:Number(r.fondo)||0}});
+    cs.forEach(r=>{const c=r.conteo||{};if(Object.keys(c).length||Number(r.fondo)>0)t.cortes[r.fecha]={c,f:Number(r.fondo)||0,...(r.guardado?{g:r.guardado}:{})}});
     aplicarCola(t);
     t.sales.sort((a,b)=>a.id-b.id);t.gastos.sort((a,b)=>a.id-b.id);
     st=t;store();redibujar();ultimaBajada=Date.now();
