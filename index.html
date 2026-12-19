@@ -281,6 +281,7 @@ body.out nav,body.out main,body.out header{display:none}
   <div class="row" style="margin-top:8px"><span>Para entregar (en caja − fondo)</span><b id="cEnt">$0</b></div>
   <button class="save" style="width:100%;margin-top:14px" id="cSave">Guardar corte</button>
   <p class="cEst" id="cEst"></p>
+  <button class="save" style="width:100%;margin-top:8px;background:var(--gold);color:#2b120e" id="cMover" hidden></button>
   <div class="tools"><button id="cCopy">Copiar corte</button><button id="cClr">Limpiar conteo</button></div>
 </section>
 <section>
@@ -417,7 +418,6 @@ const DEF={v:4,negocio:'',prices:{},names:{},list:[],sales:[],cortes:{},gastos:[
 let st=structuredClone(DEF);
 function normalize(s){
   if(!s||!s.prices)return structuredClone(DEF);
-  if(!(s.v>=4)){Object.keys(s.cortes||{}).forEach(k=>{const c=s.cortes[k];if(c&&!c.g&&c.c&&Object.values(c.c).some(n=>n>0))c.g=k+'T23:59:00'})}
   s.v=4;s.names=s.names||{};s.list=s.list||Object.keys(s.prices);s.sales=s.sales||[];s.cortes=s.cortes||{};s.gastos=s.gastos||[];s.negocio=s.negocio||'';
   return s;
 }
@@ -631,6 +631,7 @@ function corteOf(k){
   const c=st.cortes[k]||{c:{},f:0},cont=cTotal(c),f=c.f||0,ven=sum(salesOn(k),v=>v.t),gas=sum(gastosOn(k).filter(g=>g.caja),g=>g.monto),esp=f+ven-gas;
   const gasT=sum(gastosOn(k),g=>g.monto),invD=sum(st.gastos.filter(g=>g.tipo==='inv'&&g.d===k),g=>g.monto);return{c,cont,f,ven,gas,gasT,invD,uti:ven-invD-gasT,esp,dif:cont-esp,ent:cont-f};
 }
+const guardado=c=>!!(c&&c.g&&!String(c.g).endsWith('T23:59:00')&&cTotal(c)>0);
 function difTxt(r){if(!(r.cont>0))return['Sin corte',''];if(Math.abs(r.dif)<0.01)return['Cuadra','pos'];return r.dif>0?['Sobra '+money(r.dif),'pos']:['Falta '+money(-r.dif),'neg']}
 function drawCorteCalc(){
   const r=corteOf(sel);
@@ -645,15 +646,22 @@ function drawCorteCalc(){
   else{el.className='change bad';$('cDifL').textContent='Falta';$('cDifV').textContent=money(-r.dif)}
   const abierta=r.c.a&&!r.c.z;$('cSave').textContent=abierta?'Cerrar caja y guardar corte':'Guardar corte';
   const e=$('cEst'),g=r.c.g;
-  if(g){e.className='cEst ok';e.textContent='✓ Corte guardado'+(g.length>10&&!g.endsWith('T23:59:00')?' a las '+new Date(g).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'}):'')}
-  else if(r.cont>0){e.className='cEst ok';e.textContent=abierta?'✓ Conteo guardado. Al terminar toca “Cerrar caja y guardar corte”':'✓ Conteo guardado'}
+  if(guardado(r.c)){e.className='cEst ok';e.textContent='✓ Corte guardado a las '+new Date(g).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'})}
+  else if(r.cont>0){e.className='cEst pend';e.textContent='⚠ Este conteo todavía no es un corte: toca “'+$('cSave').textContent+'”'}
   else{e.className='cEst';e.textContent=''}
+  const ant=(()=>{const d=kdate(sel);d.setDate(d.getDate()-1);return dkey(d)})(),mv=$('cMover');
+  mv.hidden=!(r.cont>0&&r.ven===0&&salesOn(ant).length&&!(cTotal(st.cortes[ant])>0));
+  if(!mv.hidden){mv.dataset.ant=ant;mv.textContent='¿Este conteo es del '+dshort(ant)+'? Pasarlo a ese día'}
   drawCorteHist();
 }
+$('cMover').addEventListener('click',()=>{const ant=$('cMover').dataset.ant,c=st.cortes[sel];if(!ant||!c)return;
+  const prev=st.cortes[ant]||{};st.cortes[ant]={...prev,c:c.c,f:c.f||prev.f||0};delete st.cortes[ant].g;
+  st.cortes[sel]={...c,c:{},f:0};delete st.cortes[sel].g;if(!st.cortes[sel].a)delete st.cortes[sel];
+  store();encC(ant);encC(sel);setDay(ant);toast('Conteo pasado al '+dshort(ant)+'. Revísalo y toca Guardar corte');});
 function drawCorteHist(){
   const set=new Set([...st.sales.map(dayOf),...st.gastos.map(g=>g.d),...Object.keys(st.cortes).filter(k=>cTotal(st.cortes[k])>0)]);
   const ks=[...set].sort().reverse().slice(0,90);
-  $('cHist').innerHTML=ks.length?ks.map(k=>{const r=corteOf(k),gu=r.cont>0,[t,cl]=gu?difTxt(r):['Sin corte',''];
+  $('cHist').innerHTML=ks.length?ks.map(k=>{const r=corteOf(k),gu=guardado(r.c),[t,cl]=gu?difTxt(r):r.cont>0?['Conteo de '+money(r.cont)+' sin guardar (no cuenta)','neg']:['Sin corte',''];
     return `<button class="chist" data-cd="${k}"><b>${esc(dname(k))}</b><span class="en ${r.uti>=0?'':'neg'}">${money(r.uti)}</span><small>Ventas ${money(r.ven)}${r.invD?' − inversión '+money(r.invD):''} − gastos ${money(r.gasT)} = utilidad ${money(r.uti)}<br>${gu?'En caja '+money(r.cont)+' · ':''}<b class="${cl}" style="display:inline">${t}</b>${r.c.a?' · abrió '+hhmm(r.c.a)+(r.c.z?' · cerró '+hhmm(r.c.z):''):''}</small></button>`}).join('')
     :'<div class="empty">Aún no hay días registrados</div>';
 }
@@ -680,12 +688,12 @@ $('cCopy').addEventListener('click',()=>{
 /* ---------- tablero ---------- */
 let per='hoy';
 function range(){
-  const t=today();
+  const t=today(),e=[t,dkey(new Date())].sort().pop(),T=kdate(t);
   if(per==='hoy')return[t,t,'Hoy'];
-  if(per==='7'){const d=new Date();d.setDate(d.getDate()-6);return[dkey(d),t,'Últimos 7 días']}
-  if(per==='mes'){const d=new Date();return[dkey(new Date(d.getFullYear(),d.getMonth(),1)),t,'Este mes']}
+  if(per==='7'){const d=new Date(T);d.setDate(d.getDate()-6);return[dkey(d),e,'Últimos 7 días']}
+  if(per==='mes')return[dkey(new Date(T.getFullYear(),T.getMonth(),1)),e,'Este mes'];
   const all=[...st.sales.map(dayOf),...st.gastos.map(g=>g.d)].sort();
-  return[all[0]||t,t,'Desde el inicio'];
+  return[all[0]||t,e,'Desde el inicio'];
 }
 const neg=n=>n>0?money(-n):money(0);
 function ponUti(box,el,n){el.textContent=money(n);$(box).classList.toggle('mal',n<0)}
@@ -697,13 +705,13 @@ function drawTab(){
   $('tVen').textContent=money(ven);$('tInv').textContent=neg(inv);$('tGas').textContent=neg(gas);ponUti('tUtiB',$('tUti'),uti);
   $('tTic').textContent=money(S.length?ven/S.length:0);$('tNum').textContent=S.length;
   $('tSub').textContent=(a!==b?'Del '+dshort(a)+' al '+dshort(b)+'. ':'')+'Utilidad = ventas − inversión − gastos.';
-  const dias=[...new Set([...S.map(dayOf),...Object.keys(st.cortes).filter(k=>inR(k)&&cTotal(st.cortes[k])>0)])].sort().reverse();
-  const con=dias.filter(k=>st.cortes[k]&&cTotal(st.cortes[k])>0),sin=dias.filter(k=>!con.includes(k)),R=con.map(corteOf);
+  const dias=[...new Set([...S.map(dayOf),...Object.keys(st.cortes).filter(k=>inR(k)&&guardado(st.cortes[k]))])].sort().reverse();
+  const con=dias.filter(k=>guardado(st.cortes[k])),sin=dias.filter(k=>!con.includes(k)),R=con.map(corteOf);
   const kc=sum(R,r=>r.cont),ke=sum(R,r=>r.esp),kd=kc-ke;
   $('kCaja').textContent=con.length?money(kc):'Sin corte';$('kEsp').textContent=con.length?money(ke):'—';
   const kD=$('kDif');kD.className=!con.length?'':Math.abs(kd)<0.01||kd>0?'pos':'neg';kD.textContent=!con.length?'—':Math.abs(kd)<0.01?'Cuadra ✓':kd>0?'Sobra '+money(kd):'Falta '+money(-kd);
-  const ks=$('kSin');ks.hidden=!sin.length;ks.textContent=sin.length?(con.length?'Días sin corte ('+sin.length+'): ':'No hay corte en este periodo: ')+sin.slice(0,6).map(dshort).join(', ')+(sin.length>6?'…':'')+'. Sin corte no se sabe cuánto dinero hay de verdad.':'';
-  const ult=Object.keys(st.cortes).filter(k=>cTotal(st.cortes[k])>0).sort().pop();
+  const ks=$('kSin');ks.hidden=!sin.length;ks.textContent=sin.length?(con.length?'Días sin corte guardado ('+sin.length+'): ':'No hay corte guardado en este periodo: ')+sin.slice(0,6).map(dshort).join(', ')+(sin.length>6?'…':'')+'. Sin corte no se sabe cuánto dinero hay de verdad.':'';
+  const ult=Object.keys(st.cortes).filter(k=>guardado(st.cortes[k])).sort().pop();
   if(!con.length&&ult){const r=corteOf(ult),[t,cl]=difTxt(r);ks.hidden=false;ks.textContent+=' Tu último corte: '+dname(ult)+', en caja '+money(r.cont)+' ('+t+').'}
   $('kDias').innerHTML=con.map((k,i)=>{const r=R[i],[t,cl]=difTxt(r);return `<div class="row"><span>${esc(dshort(k))}</span><span><b>${money(r.cont)}</b> · <b class="${cl}">${t}</b></span></div>`}).join('');
   const aV=sum(st.sales,v=>v.t),aI=sum(st.gastos.filter(g=>g.tipo==='inv'),g=>g.monto),aG=sum(st.gastos.filter(g=>g.tipo==='gasto'),g=>g.monto);
@@ -777,7 +785,7 @@ function filaV(v,borrado){
   return{user_id:UID,id:Number(v.id),fecha:dayOf(v),hora:v.h||null,total:t,pago:r2(Math.max(0,Number(v.paid)||0)),items,borrado:!!borrado};
 }
 const filaG=(g,borrado)=>({user_id:UID,id:Number(g.id),tipo:g.tipo==='inv'?'inversion':'gasto',fecha:g.d,categoria:g.cat||'Otro',descripcion:g.desc||'',monto:r2(g.monto),de_caja:!!g.caja,borrado:!!borrado});
-const filaC=k=>{const c=st.cortes[k]||{c:{},f:0};return{user_id:UID,fecha:k,conteo:c.c||{},fondo:r2(c.f||0),contado:r2(cTotal(c)),guardado:c.g?new Date(c.g).toISOString():null,abre:c.a||null,cierra:c.z||null,actualizado:new Date().toISOString()}};
+const filaC=k=>{const c=st.cortes[k]||{c:{},f:0};return{user_id:UID,fecha:k,conteo:c.c||{},fondo:r2(c.f||0),contado:r2(cTotal(c)),guardado:guardado(c)?new Date(c.g).toISOString():null,abre:c.a||null,cierra:c.z||null,actualizado:new Date().toISOString()}};
 const filaP=()=>({negocio:(st.negocio||'').slice(0,120),productos:st.list.map(id=>({id,nombre:nm(id),precio:st.prices[id]||0})),hora_cierre:HC(),actualizado:new Date().toISOString()});
 
 /* fila de la base → local */
