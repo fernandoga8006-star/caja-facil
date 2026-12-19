@@ -154,6 +154,13 @@ body.out nav,body.out main,body.out header{display:none}
   <div class="actions"><button class="clear" id="clr">Borrar</button><button class="save" id="save" disabled>Guardar venta</button></div>
 </section>
 <section>
+  <h2>Venta del día sin detalle</h2>
+  <p class="note" style="margin-top:0">¿Un día no pudiste registrar cada venta (se te olvidó el teléfono, no servía la app)? Escribe solo el total que vendiste ese día.</p>
+  <label for="tdFecha">Día</label><input id="tdFecha" type="date">
+  <label for="tdMonto">Total vendido ese día</label><input id="tdMonto" class="big" type="number" inputmode="decimal" min="0" placeholder="0">
+  <button class="save" style="width:100%;margin-top:12px" id="tdSave">Guardar total del día</button>
+</section>
+<section>
   <h2>Ventas del día</h2>
   <div class="dayrow"><label for="dV">Día</label><input class="dpick" id="dV" type="date"><button class="hoy">Hoy</button></div>
   <div class="stats"><div class="stat"><span>Total vendido</span><b id="vTot">$0</b></div><div class="stat"><span>Ventas</span><b id="vN">0</b></div></div>
@@ -425,7 +432,7 @@ $('save').addEventListener('click',()=>{
 });
 const saleName=(v,k)=>(v.nm&&v.nm[k])||nm(k);
 function prodTotals(sales){
-  const m={};sales.forEach(v=>Object.keys(v.q).forEach(k=>{if(!v.q[k])return;m[k]=m[k]||{n:0,t:0,name:nm(k)};m[k].n+=v.q[k];m[k].t+=v.q[k]*((v.pr&&v.pr[k])||0)}));
+  const m={};sales.forEach(v=>Object.keys(v.q).forEach(k=>{if(!v.q[k])return;m[k]=m[k]||{n:0,t:0,name:saleName(v,k)};m[k].n+=v.q[k];m[k].t+=v.q[k]*((v.pr&&v.pr[k])||0)}));
   return m;
 }
 function drawVentasDia(){
@@ -595,7 +602,16 @@ $('tCopy').addEventListener('click',()=>{
     'Lo más vendido:',...Object.values(prodTotals(S)).sort((x,y)=>y.t-x.t).map(p=>'- '+p.name+': '+p.n+' = '+money(p.t))].join('\n'),'Reporte copiado');
 });
 
-function drawAll(){drawHeader();drawProds();drawGForm();$('gFecha').value=today();setDay(sel);drawProdForm();drawTab()}
+$('tdSave').addEventListener('click',()=>{
+  const m=parseFloat($('tdMonto').value),d=$('tdFecha').value||today();
+  if(!(m>0)){toast('Escribe el total del día');$('tdMonto').focus();return}
+  if(d>today()){toast('Ese día todavía no llega');return}
+  confirmBox('¿Guardar '+money(m)+'?','Venta total del '+dname(d)+', sin detalle de productos.',()=>{
+    const v={id:nuevoId(),d,t:r2(m),q:{_dia:1},pr:{_dia:r2(m)},nm:{_dia:'Venta del día (sin detalle)'},paid:0,h:'Total del día'};
+    st.sales.push(v);store();encV(v);$('tdMonto').value='';setDay(d);toast('Total del día guardado ✓');
+  },'Sí, guardar');
+});
+function drawAll(){drawHeader();drawProds();drawGForm();$('gFecha').value=today();$('tdFecha').value=today();setDay(sel);drawProdForm();drawTab()}
 /* ================= nube (Supabase) ================= */
 let KR='caja-facil-rech',cola={},rech=[],subiendo=false,susp=false,tmr=null,descargando=false,ultimaBajada=0;
 const RECOV=/type=recovery/.test(location.hash);
