@@ -72,6 +72,7 @@ textarea{font-size:14px;font-weight:500;min-height:90px}
 .item{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
 .item small{color:var(--soft)}
 .item button{min-height:40px;background:var(--cin);font-size:14px}
+.item.gi{grid-template-columns:minmax(0,1fr) auto}.gi .gb{grid-column:1/-1;display:flex;gap:6px}.gi .gb button{flex:1}
 .tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .tools button{flex:1 1 140px;background:var(--cin)}
 .tools .danger,.danger{background:var(--red);color:#fff}
@@ -186,9 +187,19 @@ body.out nav,body.out main,body.out header{display:none}
   </form>
 </section>
 <section>
-  <h2>Gastos del día</h2>
-  <div class="dayrow"><label for="dG">Día</label><input class="dpick" id="dG" type="date"><button class="hoy">Hoy</button></div>
-  <div class="stats"><div class="stat"><span>Gastado</span><b id="gTot">$0</b></div><div class="stat"><span>Salió de la caja</span><b id="gCajaT">$0</b></div></div>
+  <h2>Mis gastos</h2>
+  <div class="seg" id="gPer"><button data-p="dia" class="on">Día</button><button data-p="7">7 días</button><button data-p="mes">Mes</button><button data-p="todo">Todo</button></div>
+  <div class="dayrow" id="gDiaRow" style="margin-top:10px"><label for="dG">Día</label><input class="dpick" id="dG" type="date"><button class="hoy">Hoy</button></div>
+  <p class="note" id="gRango" style="margin:8px 0;font-weight:700"></p>
+  <div class="stats">
+    <div class="stat hi"><span>Gastado</span><b id="gTot">$0</b></div>
+    <div class="stat"><span>Salió de la caja</span><b id="gCajaT">$0</b></div>
+    <div class="stat"><span>Vendido</span><b id="gVen">$0</b></div>
+    <div class="stat"><span>Te queda (vendido − gastado)</span><b id="gQueda">$0</b></div>
+  </div>
+  <div id="gCats"></div>
+  <h3>Gasto por gasto</h3>
+  <p class="note" style="margin-top:0">Toca <b>Editar</b> para corregir el monto, la fecha o la descripción.</p>
   <div id="gList"></div>
 </section>
 <section>
@@ -317,6 +328,15 @@ body.out nav,body.out main,body.out header{display:none}
   <div class="tools"><button id="sOtra">Ya pagué, revisar otra vez</button><button id="sSal">Salir</button></div></section>
 </div>
 
+<dialog id="gEd">
+  <h2 id="eT">Editar gasto</h2>
+  <label for="eFecha">Fecha</label><input id="eFecha" type="date">
+  <label for="eCat">Categoría</label><select id="eCat"></select>
+  <label for="eDesc">Descripción</label><input id="eDesc" autocomplete="off">
+  <label for="eMonto">Monto</label><input id="eMonto" class="big" type="number" inputmode="decimal" min="0">
+  <label class="chk" id="eCajaL"><input id="eCaja" type="checkbox"> Se pagó con dinero de la caja</label>
+  <div class="tools"><button id="eNo">Cancelar</button><button class="save" id="eOk">Guardar cambios</button></div>
+</dialog>
 <dialog id="cfm">
   <h2 id="cfmT">¿Quitar?</h2>
   <p id="cfmP"></p>
@@ -476,16 +496,48 @@ $('gForm').addEventListener('submit',e=>{
   if(gTipo==='gasto')setDay(d);else drawGastos();
   toast(gTipo==='gasto'?'Gasto guardado ✓':'Inversión guardada ✓');
 });
-const gItem=g=>`<div class="item"><div>${esc(g.desc||g.cat)}<br><small>${esc(g.cat)}${g.tipo==='inv'?' · '+esc(dshort(g.d)):g.caja?' · de la caja':' · fuera de la caja'}</small></div><b>${money(g.monto)}</b><button data-g="${g.id}">Quitar</button></div>`;
-function drawGastos(){
-  const gs=gastosOn(sel);
-  $('gTot').textContent=money(sum(gs,g=>g.monto));$('gCajaT').textContent=money(sum(gs.filter(g=>g.caja),g=>g.monto));
-  $('gList').innerHTML=gs.length?gs.slice().reverse().map(gItem).join(''):'<div class="empty">No hay gastos este día</div>';
-  const inv=st.gastos.filter(g=>g.tipo==='inv');
-  $('iTot').textContent=money(sum(inv,g=>g.monto));
-  $('iList').innerHTML=inv.length?inv.slice().reverse().map(gItem).join(''):'<div class="empty">Aún no registras inversión</div>';
+const gItem=g=>`<div class="item gi"><div><b>${esc(g.desc||g.cat)}</b><br><small>${esc(g.cat)} · ${esc(dshort(g.d))}${g.tipo==='inv'?'':g.caja?' · de la caja':' · fuera de la caja'}</small></div><b style="font-size:19px">${money(g.monto)}</b><div class="gb"><button data-ge="${g.id}">Editar</button><button data-g="${g.id}">Quitar</button></div></div>`;
+let gPer='dia';
+function gRange(){const t=today(),d=new Date();
+  if(gPer==='dia')return[sel,sel];
+  if(gPer==='7'){d.setDate(d.getDate()-6);return[dkey(d),t]}
+  if(gPer==='mes')return[dkey(new Date(d.getFullYear(),d.getMonth(),1)),t];
+  return['0000-01-01','9999-12-31'];
 }
+function drawGastos(){
+  const[a,b]=gRange(),inR=k=>k>=a&&k<=b;
+  const gs=st.gastos.filter(g=>g.tipo==='gasto'&&inR(g.d)).sort((x,y)=>y.d.localeCompare(x.d)||y.id-x.id);
+  const ven=sum(st.sales.filter(v=>inR(dayOf(v))),v=>v.t),tot=sum(gs,g=>g.monto),qd=ven-tot;
+  $('gDiaRow').style.display=gPer==='dia'?'':'none';
+  $('gRango').textContent=gPer==='dia'?dname(sel):gPer==='todo'?'Desde el inicio':'Del '+dname(a)+' al '+dname(b);
+  $('gTot').textContent=money(tot);$('gCajaT').textContent=money(sum(gs.filter(g=>g.caja),g=>g.monto));$('gVen').textContent=money(ven);
+  $('gQueda').textContent=money(qd);$('gQueda').className=qd>=0?'pos':'neg';
+  const cat={};gs.forEach(g=>cat[g.cat]=(cat[g.cat]||0)+g.monto);const cs=Object.entries(cat).sort((x,y)=>y[1]-x[1]);
+  $('gCats').innerHTML=cs.length?'<h3>Por categoría</h3>'+cs.map(([c,m])=>`<div class="row"><span>${esc(c)}</span><b>${money(m)}</b></div>`).join(''):'';
+  let last='';
+  $('gList').innerHTML=gs.length?gs.map(g=>{const h=gPer!=='dia'&&g.d!==last?`<h3>${esc(dname(g.d))} · ${money(sum(gs.filter(x=>x.d===g.d),x=>x.monto))}</h3>`:'';last=g.d;return h+gItem(g)}).join(''):'<div class="empty">No hay gastos en este periodo</div>';
+  const inv=st.gastos.filter(g=>g.tipo==='inv').sort((x,y)=>y.d.localeCompare(x.d)||y.id-x.id);
+  $('iTot').textContent=money(sum(inv,g=>g.monto));
+  $('iList').innerHTML=inv.length?inv.map(gItem).join(''):'<div class="empty">Aún no registras inversión</div>';
+}
+$('gPer').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;gPer=b.dataset.p;$$('#gPer button').forEach(x=>x.classList.toggle('on',x===b));drawGastos()});
+let gEdit=null;
+function abrirEd(id){
+  const g=st.gastos.find(x=>x.id==id);if(!g)return;gEdit=g;
+  $('eT').textContent=g.tipo==='inv'?'Editar inversión':'Editar gasto';
+  $('eFecha').value=g.d;$('eCat').innerHTML=[...new Set([...CATS[g.tipo==='inv'?'inv':'gasto'],g.cat])].map(c=>`<option${c===g.cat?' selected':''}>${esc(c)}</option>`).join('');
+  $('eDesc').value=g.desc||'';$('eMonto').value=g.monto;$('eCaja').checked=!!g.caja;$('eCajaL').style.display=g.tipo==='inv'?'none':'';
+  $('gEd').showModal();
+}
+$('eNo').addEventListener('click',()=>$('gEd').close());
+$('eOk').addEventListener('click',()=>{
+  const g=gEdit,m=parseFloat($('eMonto').value);if(!g)return;
+  if(!(m>0)){toast('Escribe el monto');$('eMonto').focus();return}
+  g.d=$('eFecha').value||g.d;g.cat=$('eCat').value;g.desc=$('eDesc').value.trim();g.monto=m;g.caja=g.tipo!=='inv'&&$('eCaja').checked;
+  store();encG(g);$('gEd').close();drawGastos();drawCorteCalc();toast('Cambios guardados ✓');
+});
 ['gList','iList'].forEach(id=>$(id).addEventListener('click',e=>{
+  const be=e.target.closest('[data-ge]');if(be){abrirEd(be.dataset.ge);return}
   const b=e.target.closest('[data-g]');if(!b)return;const g=st.gastos.find(x=>x.id==b.dataset.g);if(!g)return;
   confirmBox('¿Quitar este registro?',(g.desc||g.cat)+' por '+money(g.monto)+'. Úsalo solo si fue un error.',()=>{st.gastos=st.gastos.filter(x=>x!==g);store();encG(g,true);drawGastos();drawCorteCalc();toast('Registro quitado')});
 }));
