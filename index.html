@@ -5,12 +5,20 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Caja Fácil</title>
 <meta name="claude:search" content="Punto de venta sencillo para el celular de un pequeño negocio de comida, con cinco páginas: ventas con cálculo de cambio, gastos del día e inversión inicial, productos y precios editables, corte de caja contando billetes y monedas (incluida la de 20 pesos) por día, y un tablero de resultados con ventas, gastos, utilidad, productos más vendidos y recuperación de la inversión. Botones grandes en rojo, menú inferior tipo app, como una caja registradora o POS.">
+<meta name="theme-color" content="#b3261e">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="img/icono-64.png">
+<link rel="apple-touch-icon" href="img/icono-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Caja Fácil">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff8f2,#1c0d0b);--card:light-dark(#ffffff,#2a1512);--ink:light-dark(#2b120e,#fbeee6);--soft:light-dark(#7a5a50,#c9aaa0);--red:#b3261e;--red2:light-dark(#8e1c16,#e0574c);--cin:light-dark(#f3e1d2,#3b201a);--ok:light-dark(#1f7a3a,#5fd38a);--okb:#1f7a3a;--line:light-dark(#ead6c8,#4a2a23);--gold:#e8a317}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 "Baloo 2",system-ui,sans-serif;overflow-x:clip;padding-bottom:84px}
 header{background:var(--red);color:#fff;padding:12px 16px 10px}
 header>div,main{max-width:760px;margin:0 auto}
@@ -100,10 +108,24 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 .toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--okb);color:#fff;padding:10px 18px;border-radius:30px;font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9;white-space:nowrap}
 .toast.on{opacity:1}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
+.toast.err{background:var(--red)}
+.hb{background:rgba(255,255,255,.2);color:#fff;min-height:40px;padding:0 12px;font-size:15px;text-decoration:none;border-radius:12px;display:inline-flex;align-items:center;font-weight:700}
+.sync{display:inline-block;margin-top:4px;font-size:13px;background:rgba(255,255,255,.18);border-radius:20px;padding:1px 10px}
+.sync.wait{background:var(--gold);color:#2b120e}
+body.out nav,body.out main,body.out header{display:none}
+.full{max-width:460px;margin:0 auto;padding:18px 14px 40px;display:grid;gap:14px}
+.full[hidden]{display:none}
+.hero{background:var(--red);color:#fff;border-radius:18px;padding:18px}
+.hero h1{font-size:34px}.hero p{margin:6px 0 0;opacity:.92}
+.pri{background:var(--red);color:#fff;width:100%;min-height:54px;font-size:19px;margin-top:14px}
+.lnk{background:none;color:var(--red2);text-decoration:underline;min-height:40px;padding:0;font-weight:700}
+.msg{border-radius:12px;padding:10px 12px;font-weight:700;background:var(--cin)}
+.msg.bad{background:var(--red);color:#fff}
+.pw{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}.pw button{background:var(--cin)}
 </style>
 </head>
 <body>
-<header><div><div><h1 id="bizName">Caja Fácil</h1><small id="today"></small></div></div></header>
+<header><div><div><h1 id="bizName">Caja Fácil</h1><small id="today"></small><span class="sync" id="sync">Conectando…</span></div><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><a class="hb" id="admBtn" href="admin.html" hidden>Panel</a><button class="hb" id="instBtn" hidden>Instalar</button></div></div></header>
 <nav id="nav">
   <a href="#ventas" data-pg="ventas"><svg viewBox="0 0 24 24"><path d="M3 7h18l-2 11H5z"/><path d="M8 7V5a4 4 0 0 1 8 0v2"/></svg>Ventas</a>
   <a href="#gastos" data-pg="gastos"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg>Gastos</a>
@@ -175,11 +197,20 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   <button class="save" style="width:100%;margin-top:12px" id="pOk">Guardar productos</button>
 </section>
 <section>
-  <h2>Respaldo de datos</h2>
-  <p class="note">Tus datos viven en este celular. Copia el respaldo y guárdalo en WhatsApp o tus notas. Para recuperarlos, pégalo abajo.</p>
-  <div class="tools"><button id="bCopy">Copiar respaldo</button></div>
+  <h2>Tu cuenta</h2>
+  <p style="margin:0">Entraste como <b id="uEm"></b></p>
+  <p class="note">Tus datos se guardan en la nube. Si cambias de celular, entra con el mismo correo y aparece todo.</p>
+  <div class="tools"><button id="uSync">Actualizar ahora</button><button id="uOut">Cerrar sesión</button></div>
+</section>
+<section>
+  <h2>Instalar en tu celular</h2>
+  <p class="note" style="margin-top:0"><b>Android:</b> toca el botón <b>Instalar</b> de arriba, o el menú ⋮ de Chrome › <b>Agregar a la pantalla principal</b>.<br><b>iPhone:</b> en Safari toca <b>Compartir</b> (cuadro con flecha) › <b>Agregar a inicio</b>.</p>
+</section>
+<section>
+  <h2>Pasar datos de otra app</h2>
+  <p class="note">Si ya usabas Caja Fácil en otro lado, copia allá el respaldo (Productos › Copiar respaldo) y pégalo aquí. Se suma a tu cuenta, no se borra nada.</p>
   <label for="bText">Pegar respaldo</label><textarea id="bText" placeholder="Pega aquí el respaldo"></textarea>
-  <div class="tools"><button id="bLoad">Recuperar datos</button></div>
+  <div class="tools"><button id="bLoad">Pasar datos a mi cuenta</button><button id="bCopy">Copiar mi respaldo</button></div>
 </section>
 </div>
 
@@ -247,6 +278,31 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 
 </main>
 
+<div class="full" id="auth" hidden>
+  <div class="hero"><h1>Caja Fácil</h1><p>Ventas, gastos, corte de caja y resultados de tu negocio. Todo guardado en la nube.</p></div>
+  <section>
+    <div class="seg" id="aTab"><button data-m="in" class="on">Entrar</button><button data-m="up">Crear cuenta</button></div>
+    <div id="aMsg" class="msg" style="margin-top:12px" hidden></div>
+    <form id="aForm" novalidate>
+      <div id="aNegW" hidden><label for="aNeg">Nombre de tu negocio</label><input id="aNeg" maxlength="120" placeholder="Ej. Tacos Don Pepe" autocomplete="organization"></div>
+      <label for="aEm">Correo</label><input id="aEm" type="email" inputmode="email" autocomplete="username" placeholder="tucorreo@gmail.com">
+      <label for="aPw">Contraseña</label><div class="pw"><input id="aPw" type="password" autocomplete="current-password" placeholder="Mínimo 6 letras o números"><button type="button" id="aEye">Ver</button></div>
+      <label class="chk" id="aAvW" hidden><input id="aAv" type="checkbox"> <span>Acepto el <a href="aviso.html" target="_blank" rel="noopener">aviso de privacidad</a></span></label>
+      <button class="pri" id="aGo">Entrar</button>
+    </form>
+    <button class="lnk" id="aOlv" type="button">¿Olvidaste tu contraseña?</button>
+  </section>
+</div>
+<div class="full" id="rec" hidden>
+  <div class="hero"><h1>Nueva contraseña</h1><p>Escribe la contraseña que vas a usar desde ahora.</p></div>
+  <section><label for="rPw">Nueva contraseña</label><input id="rPw" type="password" autocomplete="new-password" placeholder="Mínimo 6 letras o números"><button class="pri" id="rGo">Guardar contraseña</button></section>
+</div>
+<div class="full" id="susp" hidden>
+  <div class="hero"><h1 id="sNeg">Caja Fácil</h1><p>Servicio suspendido</p></div>
+  <section><h2>Tu servicio está pausado</h2><p>Tus ventas y registros están guardados y no se pierde nada. Comunícate con C.E.O_DATA para reactivarlo.</p>
+  <div class="tools"><button id="sOtra">Ya pagué, revisar otra vez</button><button id="sSal">Salir</button></div></section>
+</div>
+
 <dialog id="cfm">
   <h2 id="cfmT">¿Quitar?</h2>
   <p id="cfmP"></p>
@@ -254,9 +310,12 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 </dialog>
 <div class="toast" id="toast"></div>
 
+<script src="supabase.js"></script>
 <script>
 {
-const K='caja-facil-v1';
+const SB_URL='https://iocrtbxrjwwylyzyuueg.supabase.co',SB_KEY='sb_publishable_KxFu-gN6VmyCzdrfsH9ozQ_gpLqCcZh',AVISO_V='2026-12-19';
+const sb=window.supabase?window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}):null;
+let K='caja-facil-v1',KQ='caja-facil-cola',UID=null,EMAIL='';
 const $=id=>document.getElementById(id);
 const $$=s=>[...document.querySelectorAll(s)];
 const r2=n=>Math.round(n*100)/100;
@@ -277,7 +336,6 @@ function normalize(s){
   s.v=3;s.names=s.names||{};s.list=s.list||Object.keys(s.prices);s.sales=s.sales||[];s.cortes=s.cortes||{};s.gastos=s.gastos||[];s.negocio=s.negocio||'';
   return s;
 }
-try{st=normalize(JSON.parse(localStorage.getItem(K)))}catch(e){}
 const store=()=>{try{localStorage.setItem(K,JSON.stringify(st))}catch(e){toast('No se pudo guardar')}};
 const nm=id=>st.names[id]||id;
 const dayOf=v=>v.d||dkey(new Date(v.id));
@@ -294,9 +352,9 @@ const nuevoId=()=>{let n=Date.now()*1000+Math.floor(Math.random()*1000);if(n<=ul
 let sel=today();
 let q={};
 
-function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),1600)}
+function toast(m,bad){const t=$('toast');t.textContent=m;t.classList.toggle('err',!!bad);t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),bad?3500:1600)}
 let cfmFn=null;
-function confirmBox(title,text,fn){$('cfmT').textContent=title;$('cfmP').textContent=text;cfmFn=fn;$('cfm').showModal()}
+function confirmBox(title,text,fn,yes){$('cfmT').textContent=title;$('cfmP').textContent=text;$('cfmYes').textContent=yes||'Sí, quitar';cfmFn=fn;$('cfm').showModal()}
 $('cfmNo').addEventListener('click',()=>$('cfm').close());
 $('cfmYes').addEventListener('click',()=>{$('cfm').close();if(cfmFn)cfmFn()});
 async function copy(text,msg){try{await navigator.clipboard.writeText(text);toast(msg)}catch(e){toast('No se pudo copiar')}}
@@ -356,7 +414,7 @@ $('save').addEventListener('click',()=>{
   const paid=parseFloat($('paid').value),d=new Date(),qq={},pr={};
   Object.keys(q).forEach(k=>{if(q[k]>0){qq[k]=q[k];pr[k]=st.prices[k]||0}});
   st.sales.push({id:nuevoId(),d:dkey(d),t,q:qq,pr,nm:Object.fromEntries(Object.keys(qq).map(k=>[k,nm(k)])),paid:isNaN(paid)?0:paid,h:d.toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'})});
-  store();resetOrder();setDay(dkey(d));toast('Venta guardada ✓');
+  store();encV(st.sales[st.sales.length-1]);resetOrder();setDay(dkey(d));toast('Venta guardada ✓');
 });
 const saleName=(v,k)=>(v.nm&&v.nm[k])||nm(k);
 function prodTotals(sales){
@@ -376,7 +434,7 @@ function drawVentasDia(){
 }
 $('vList').addEventListener('click',e=>{
   const b=e.target.closest('[data-d]');if(!b)return;const v=st.sales.find(x=>x.id==b.dataset.d);if(!v)return;
-  confirmBox('¿Quitar esta venta?','Venta de las '+v.h+' por '+money(v.t)+'. Úsalo solo si fue un error.',()=>{st.sales=st.sales.filter(x=>x!==v);store();drawVentasDia();drawCorteCalc();toast('Venta quitada')});
+  confirmBox('¿Quitar esta venta?','Venta de las '+v.h+' por '+money(v.t)+'. Úsalo solo si fue un error.',()=>{st.sales=st.sales.filter(x=>x!==v);store();encV(v,true);drawVentasDia();drawCorteCalc();toast('Venta quitada')});
 });
 $('vCopy').addEventListener('click',()=>{
   const all=salesOn(sel),pt=prodTotals(all);
@@ -400,7 +458,7 @@ $('gForm').addEventListener('submit',e=>{
   if(!(m>0)){toast('Escribe el monto');$('gMonto').focus();return}
   const d=$('gFecha').value||today();
   st.gastos.push({id:nuevoId(),tipo:gTipo,d,cat:$('gCat').value,desc:$('gDesc').value.trim(),monto:m,caja:gTipo==='gasto'&&$('gCaja').checked});
-  store();$('gDesc').value='';$('gMonto').value='';
+  store();encG(st.gastos[st.gastos.length-1]);$('gDesc').value='';$('gMonto').value='';
   if(gTipo==='gasto')setDay(d);else drawGastos();
   toast(gTipo==='gasto'?'Gasto guardado ✓':'Inversión guardada ✓');
 });
@@ -415,7 +473,7 @@ function drawGastos(){
 }
 ['gList','iList'].forEach(id=>$(id).addEventListener('click',e=>{
   const b=e.target.closest('[data-g]');if(!b)return;const g=st.gastos.find(x=>x.id==b.dataset.g);if(!g)return;
-  confirmBox('¿Quitar este registro?',(g.desc||g.cat)+' por '+money(g.monto)+'. Úsalo solo si fue un error.',()=>{st.gastos=st.gastos.filter(x=>x!==g);store();drawGastos();drawCorteCalc();toast('Registro quitado')});
+  confirmBox('¿Quitar este registro?',(g.desc||g.cat)+' por '+money(g.monto)+'. Úsalo solo si fue un error.',()=>{st.gastos=st.gastos.filter(x=>x!==g);store();encG(g,true);drawGastos();drawCorteCalc();toast('Registro quitado')});
 }));
 
 /* ---------- productos ---------- */
@@ -430,14 +488,15 @@ $('pForm').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if
 $('pOk').addEventListener('click',()=>{
   readDraft();const keep=draft.filter(r=>r.n.trim());
   keep.forEach(r=>{st.names[r.id]=r.n.trim();const v=parseFloat(r.pr);st.prices[r.id]=v>=0?v:0});
-  st.list=keep.map(r=>r.id);store();drawProdForm();drawProds();drawVentasDia();toast('Productos guardados ✓');
+  st.list=keep.map(r=>r.id);store();encP();drawProdForm();drawProds();drawVentasDia();toast('Productos guardados ✓');
 });
-$('biz').addEventListener('change',()=>{st.negocio=$('biz').value.trim();store();drawHeader();toast('Nombre guardado')});
+$('biz').addEventListener('change',()=>{st.negocio=$('biz').value.trim();store();encP();drawHeader();toast('Nombre guardado')});
 $('bCopy').addEventListener('click',()=>copy(JSON.stringify(st),'Respaldo copiado'));
 $('bLoad').addEventListener('click',()=>{
   let s;try{s=JSON.parse($('bText').value)}catch(e){toast('Ese texto no es un respaldo');return}
   if(!s||!s.prices||!Array.isArray(s.sales)){toast('Ese texto no es un respaldo');return}
-  confirmBox('¿Recuperar este respaldo?','Tiene '+s.sales.length+' ventas. Reemplaza los datos que hay ahora en este celular.',()=>{st=normalize(s);store();$('bText').value='';drawAll();toast('Datos recuperados ✓')});
+  s=normalize(s);
+  confirmBox('¿Pasar estos datos a tu cuenta?','Tiene '+s.sales.length+' ventas y '+s.gastos.length+' gastos. Se suman a lo que ya tienes; no se borra nada.',()=>{const n=sumarRespaldo(s);$('bText').value='';drawAll();toast(n+' registros pasados ✓')});
 });
 
 /* ---------- corte ---------- */
@@ -472,13 +531,13 @@ function drawCorteHist(){
     return `<div class="item" style="grid-template-columns:minmax(0,1fr) auto"><div><b>${esc(dname(k))}</b><br><small>${esc(det)}</small></div><div style="text-align:end"><b>${money(r.ent)}</b><br><small class="${ok?'pos':r.dif>0?'pos':'neg'}">${ok?'Cuadra':r.dif>0?'Sobra '+money(r.dif):'Falta '+money(-r.dif)}</small></div></div>`}).join('')
     :'<div class="empty">Aún no hay cortes</div>';
 }
-function saveCorte(fn){const c=structuredClone(cur());fn(c);st.cortes[sel]=c;store();drawCorteCalc()}
+function saveCorte(fn){const c=structuredClone(cur());fn(c);st.cortes[sel]=c;store();encC(sel);drawCorteCalc()}
 $('pg-corte').addEventListener('input',e=>{
   const k=e.target.dataset.c;if(!k)return;
   saveCorte(c=>{const n=parseInt(e.target.value,10);if(n>0)c.c[k]=n;else delete c.c[k]});
 });
 $('fondo').addEventListener('input',()=>saveCorte(c=>{const v=parseFloat($('fondo').value);c.f=v>0?v:0}));
-$('cClr').addEventListener('click',()=>confirmBox('¿Limpiar el conteo?','Se borra el conteo de billetes y monedas de este día. Las ventas no se tocan.',()=>{delete st.cortes[sel];store();drawCorte();toast('Conteo limpio')}));
+$('cClr').addEventListener('click',()=>confirmBox('¿Limpiar el conteo?','Se borra el conteo de billetes y monedas de este día. Las ventas no se tocan.',()=>{delete st.cortes[sel];store();encC(sel);drawCorte();toast('Conteo limpio')}));
 $('cCopy').addEventListener('click',()=>{
   const r=corteOf(sel);
   copy(['Corte de caja · '+(st.negocio?st.negocio+' · ':'')+dname(sel),...DEN.filter(d=>r.c.c[d.k]).map(d=>d.t+' '+d.n+' × '+r.c.c[d.k]+' = '+money(r.c.c[d.k]*d.v)),
@@ -530,7 +589,254 @@ $('tCopy').addEventListener('click',()=>{
 });
 
 function drawAll(){drawHeader();drawProds();drawGForm();$('gFecha').value=today();setDay(sel);drawProdForm();drawTab()}
-drawAll();route();
+/* ================= nube (Supabase) ================= */
+let KR='caja-facil-rech',cola={},rech=[],subiendo=false,susp=false,tmr=null,descargando=false,ultimaBajada=0;
+const RECOV=/type=recovery/.test(location.hash);
+const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch(e){return d}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const saveCola=()=>lsSet(KQ,cola);
+const pend=()=>Object.keys(cola).length;
+const TAB={v:['ventas','user_id,id'],g:['gastos','user_id,id'],c:['cortes','user_id,fecha']};
+
+/* local → fila de la base */
+function filaV(v,borrado){
+  const t=r2(v.t);
+  let items=Object.keys(v.q||{}).filter(k=>v.q[k]>0).map(k=>{const pr=v.pr&&v.pr[k]!=null?v.pr[k]:(st.prices[k]||0);
+    return{id:String(k),nombre:String(saleName(v,k)||k).trim()||'Producto',cant:Number(v.q[k]),precio:Number(pr)||0}});
+  const suma=items.reduce((a,l)=>a+l.cant*l.precio,0);
+  if(!items.length||Math.abs(suma-t)>=0.01)items=[{id:'venta',nombre:'Venta',cant:1,precio:t}];
+  return{user_id:UID,id:Number(v.id),fecha:dayOf(v),hora:v.h||null,total:t,pago:r2(Math.max(0,Number(v.paid)||0)),items,borrado:!!borrado};
+}
+const filaG=(g,borrado)=>({user_id:UID,id:Number(g.id),tipo:g.tipo==='inv'?'inversion':'gasto',fecha:g.d,categoria:g.cat||'Otro',descripcion:g.desc||'',monto:r2(g.monto),de_caja:!!g.caja,borrado:!!borrado});
+const filaC=k=>{const c=st.cortes[k]||{c:{},f:0};return{user_id:UID,fecha:k,conteo:c.c||{},fondo:r2(c.f||0),contado:r2(cTotal(c)),actualizado:new Date().toISOString()}};
+const filaP=()=>({negocio:(st.negocio||'').slice(0,120),productos:st.list.map(id=>({id,nombre:nm(id),precio:st.prices[id]||0})),actualizado:new Date().toISOString()});
+
+/* fila de la base → local */
+function deV(r){
+  const v={id:Number(r.id),d:r.fecha,h:r.hora||'',t:Number(r.total),paid:Number(r.pago)||0,q:{},pr:{},nm:{}};
+  (Array.isArray(r.items)?r.items:[]).forEach(l=>{const k=String(l.id??l.nombre);v.q[k]=(v.q[k]||0)+Number(l.cant);v.pr[k]=Number(l.precio);v.nm[k]=l.nombre});
+  return v;
+}
+const deG=r=>({id:Number(r.id),tipo:r.tipo==='inversion'?'inv':'gasto',d:r.fecha,cat:r.categoria,desc:r.descripcion||'',monto:Number(r.monto),caja:!!r.de_caja});
+function deP(t,r){
+  t.negocio=r.negocio||'';t.list=[];
+  (Array.isArray(r.productos)?r.productos:[]).forEach(p=>{if(!p||p.id==null)return;const id=String(p.id);t.list.push(id);t.names[id]=p.nombre||id;t.prices[id]=Number(p.precio)||0});
+}
+
+/* cola de envíos: si no hay internet se guarda y se sube después */
+function encola(k,e,lote){if(!UID)return;cola[k]=e;if(lote)return;saveCola();estado();programar(600)}
+const encV=(v,b,lote)=>{if(r2(v.t)>0)encola('v'+v.id,{t:'v',r:filaV(v,b)},lote)};
+const encG=(g,b,lote)=>{if(g.monto>0)encola('g'+g.id,{t:'g',r:filaG(g,b)},lote)};
+const encC=(k,lote)=>encola('c'+k,{t:'c',r:filaC(k)},lote);
+const encP=lote=>encola('p',{t:'p',r:filaP()},lote);
+function programar(ms){clearTimeout(tmr);tmr=setTimeout(subir,ms)}
+
+async function enviar(t,keys){
+  const snaps=keys.map(k=>JSON.stringify(cola[k]));let data,error;
+  if(t==='p')({data,error}=await sb.from('perfiles').update(cola.p.r).eq('user_id',UID).select('user_id'));
+  else ({error}=await sb.from(TAB[t][0]).upsert(keys.map(k=>cola[k].r),{onConflict:TAB[t][1]}));
+  if(!error){
+    if(t==='p'&&!(data&&data.length)){await revisarCuenta();if(susp)return false}
+    keys.forEach((k,j)=>{if(JSON.stringify(cola[k])===snaps[j])delete cola[k]});saveCola();return true;
+  }
+  const c=String(error.code||'');
+  if(/^2[23]/.test(c)){ /* dato inválido: se aparta para no trabar la cola */
+    if(keys.length>1){for(const k of keys){if(cola[k]&&!(await enviar(t,[k])))return false}return true}
+    rech.push({...cola[keys[0]],error:error.message,cuando:new Date().toISOString()});lsSet(KR,rech);delete cola[keys[0]];saveCola();return true;
+  }
+  if(c==='42501'){await revisarCuenta();return false}
+  if(c==='PGRST301'||/JWT/i.test(error.message||'')){try{await sb.auth.refreshSession()}catch(e){}}
+  return false; /* sin internet u otro problema: se reintenta luego */
+}
+async function subir(){
+  if(!UID||subiendo||susp||!pend()||!navigator.onLine)return estado();
+  subiendo=true;estado();
+  try{
+    for(const t of ['p','v','g','c']){
+      const keys=Object.keys(cola).filter(k=>cola[k].t===t);
+      for(let i=0;i<keys.length;i+=200){if(!(await enviar(t,keys.slice(i,i+200))))return}
+    }
+  }catch(e){console.warn(e)}
+  finally{subiendo=false;estado();if(pend()&&!susp)programar(30000)}
+}
+function estado(){
+  const el=$('sync'),n=pend(),on=navigator.onLine;if(!el)return;
+  el.classList.toggle('wait',n>0||!on);
+  el.textContent=n?(subiendo?'⏳ Subiendo '+n+'…':'⏳ '+n+' por subir'+(on?'':' · sin internet')):(on?'☁ Guardado en la nube':'Sin internet · se guarda en el celular');
+}
+async function revisarCuenta(){
+  const{data,error}=await sb.from('perfiles').select('activo,negocio').eq('user_id',UID).maybeSingle();
+  if(!error&&data)ponerSusp(data.activo===false,data.negocio);
+}
+function ponerSusp(on,neg){
+  const antes=susp;susp=on;$('sNeg').textContent=neg||st.negocio||'Caja Fácil';
+  if(on)mostrar('susp');else if(antes){mostrar('app');programar(300)}
+}
+
+async function todas(tabla,cols,orden){
+  let out=[];
+  for(let i=0;;i+=1000){
+    const{data,error}=await sb.from(tabla).select(cols).eq('user_id',UID).order(orden).range(i,i+999);
+    if(error)throw error;out=out.concat(data);if(data.length<1000)return out;
+  }
+}
+function aplicarCola(t){
+  Object.values(cola).forEach(e=>{const r=e.r;
+    if(e.t==='v'){t.sales=t.sales.filter(x=>x.id!==r.id);if(!r.borrado)t.sales.push(deV(r))}
+    else if(e.t==='g'){t.gastos=t.gastos.filter(x=>x.id!==r.id);if(!r.borrado)t.gastos.push(deG(r))}
+    else if(e.t==='c'){if(Object.keys(r.conteo||{}).length||r.fondo>0)t.cortes[r.fecha]={c:r.conteo,f:r.fondo};else delete t.cortes[r.fecha]}
+    else if(e.t==='p')deP(t,r);
+  });
+}
+async function descargar(){
+  if(!UID||descargando||!navigator.onLine)return false;
+  descargando=true;const uid=UID;
+  try{
+    const[pf,vs,gs,cs]=await Promise.all([
+      sb.from('perfiles').select('negocio,productos,activo').eq('user_id',uid).maybeSingle().then(r=>{if(r.error)throw r.error;return r.data}),
+      todas('ventas','id,fecha,hora,total,pago,items,borrado','id'),
+      todas('gastos','id,tipo,fecha,categoria,descripcion,monto,de_caja,borrado','id'),
+      todas('cortes','fecha,conteo,fondo','fecha')]);
+    if(uid!==UID)return false;
+    const t=structuredClone(DEF);t.names={...st.names};t.prices={...st.prices};
+    if(pf)deP(t,pf);else{t.negocio=st.negocio;t.list=st.list.slice()}
+    t.sales=vs.filter(r=>!r.borrado).map(deV);
+    t.gastos=gs.filter(r=>!r.borrado).map(deG);
+    cs.forEach(r=>{const c=r.conteo||{};if(Object.keys(c).length||Number(r.fondo)>0)t.cortes[r.fecha]={c,f:Number(r.fondo)||0}});
+    aplicarCola(t);
+    t.sales.sort((a,b)=>a.id-b.id);t.gastos.sort((a,b)=>a.id-b.id);
+    st=t;store();redibujar();ultimaBajada=Date.now();
+    if(pf)ponerSusp(pf.activo===false,pf.negocio);
+    return true;
+  }catch(e){console.warn(e);return false}
+  finally{descargando=false}
+}
+function redibujar(){
+  drawHeader();drawProds();setDay(sel);drawTab();
+  if(location.hash!=='#productos')drawProdForm();
+}
+
+/* pasar datos de otra app (respaldo): se suman, nunca se reemplazan */
+function sumarRespaldo(s){
+  let n=0;const ids=new Set(st.sales.map(v=>v.id)),gids=new Set(st.gastos.map(g=>g.id));
+  Object.keys(s.names).forEach(k=>{if(!(k in st.names))st.names[k]=s.names[k]});
+  Object.keys(s.prices).forEach(k=>{if(!(k in st.prices))st.prices[k]=s.prices[k]});
+  let cambioP=false;
+  if(!st.list.length&&s.list.length){st.list=s.list.slice();s.list.forEach(k=>{st.names[k]=s.names[k]||st.names[k]||k;st.prices[k]=s.prices[k]??st.prices[k]??0});cambioP=true}
+  if(!st.negocio&&s.negocio){st.negocio=s.negocio;cambioP=true}
+  if(cambioP)encP(true);
+  s.sales.forEach(v=>{if(!v||v.id==null||ids.has(v.id)||!(v.t>0))return;
+    v.d=v.d||dayOf(v);v.q=v.q||{};v.pr=v.pr||{};v.nm=v.nm||Object.fromEntries(Object.keys(v.q).map(k=>[k,s.names[k]||k]));v.h=v.h||'';
+    st.sales.push(v);ids.add(v.id);encV(v,false,true);n++});
+  s.gastos.forEach(g=>{if(!g||g.id==null||gids.has(g.id)||!(g.monto>0)||!g.d)return;st.gastos.push(g);gids.add(g.id);encG(g,false,true);n++});
+  Object.keys(s.cortes).forEach(k=>{if(cTotal(st.cortes[k])>0||!(cTotal(s.cortes[k])>0))return;st.cortes[k]={c:s.cortes[k].c||{},f:s.cortes[k].f||0};encC(k,true);n++});
+  st.sales.sort((a,b)=>a.id-b.id);st.gastos.sort((a,b)=>a.id-b.id);
+  store();saveCola();estado();programar(300);return n;
+}
+
+/* ---------- acceso ---------- */
+function mostrar(v){
+  document.body.classList.toggle('out',v!=='app');
+  ['auth','rec','susp'].forEach(id=>$(id).hidden=id!==v);
+  if(v!=='app')scrollTo(0,0);
+}
+let aModo='in';
+function aviso(t,bad){const el=$('aMsg');el.hidden=!t;el.textContent=t||'';el.classList.toggle('bad',!!bad)}
+function modoAuth(m){
+  aModo=m;$$('#aTab button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
+  $('aNegW').hidden=m!=='up';$('aAvW').hidden=m!=='up';
+  $('aGo').textContent=m==='up'?'Crear mi cuenta':'Entrar';
+  $('aPw').setAttribute('autocomplete',m==='up'?'new-password':'current-password');aviso('');
+}
+const errEs=e=>{const m=String((e&&e.message)||e||'');
+  if(/Invalid login/i.test(m))return'Correo o contraseña incorrectos.';
+  if(/already registered|already been registered|already exists/i.test(m))return'Ese correo ya tiene cuenta. Toca “Entrar”.';
+  if(/Password should|at least 6/i.test(m))return'La contraseña debe tener al menos 6 letras o números.';
+  if(/valid email|invalid format|validate email/i.test(m))return'Revisa el correo, parece que está mal escrito.';
+  if(/rate limit|too many|security purposes/i.test(m))return'Demasiados intentos. Espera un minuto y vuelve a intentar.';
+  if(/fetch|network|Load failed/i.test(m))return'Sin internet. Revisa tu conexión.';
+  return m||'Algo salió mal, intenta otra vez.'};
+$('aTab').addEventListener('click',e=>{const b=e.target.closest('button');if(b)modoAuth(b.dataset.m)});
+$('aEye').addEventListener('click',()=>{const i=$('aPw');i.type=i.type==='password'?'text':'password';$('aEye').textContent=i.type==='password'?'Ver':'Ocultar'});
+$('aForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const em=$('aEm').value.trim(),pw=$('aPw').value,neg=$('aNeg').value.trim();
+  if(!sb)return aviso('No se pudo conectar. Revisa tu internet y vuelve a abrir la app.',1);
+  if(!em||!pw)return aviso('Escribe tu correo y tu contraseña.',1);
+  if(aModo==='up'){
+    if(!neg)return aviso('Escribe el nombre de tu negocio.',1);
+    if(pw.length<6)return aviso('La contraseña debe tener al menos 6 letras o números.',1);
+    if(!$('aAv').checked)return aviso('Para crear tu cuenta marca la casilla del aviso de privacidad.',1);
+  }
+  const b=$('aGo');b.disabled=true;aviso(aModo==='up'?'Creando tu cuenta…':'Entrando…');
+  try{
+    const r=aModo==='up'
+      ?await sb.auth.signUp({email:em,password:pw,options:{data:{negocio:neg,acepto_aviso:true,aviso_version:AVISO_V}}})
+      :await sb.auth.signInWithPassword({email:em,password:pw});
+    if(r.error)throw r.error;
+    if(!r.data.session){modoAuth('in');aviso('Cuenta creada. Ahora toca “Entrar”.');return}
+    await entrar(r.data.session);
+  }catch(x){aviso(errEs(x),1)}
+  finally{b.disabled=false}
+});
+$('aOlv').addEventListener('click',async()=>{
+  const em=$('aEm').value.trim();
+  if(!em){aviso('Escribe tu correo arriba y vuelve a tocar “¿Olvidaste tu contraseña?”.',1);$('aEm').focus();return}
+  try{const{error}=await sb.auth.resetPasswordForEmail(em,{redirectTo:location.origin+location.pathname});if(error)throw error;
+    aviso('Te mandamos un correo para cambiar tu contraseña. Revisa también la carpeta de spam.')}catch(x){aviso(errEs(x),1)}
+});
+$('rGo').addEventListener('click',async()=>{
+  const pw=$('rPw').value;if(pw.length<6){toast('Mínimo 6 letras o números',1);return}
+  const{error}=await sb.auth.updateUser({password:pw});if(error){toast(errEs(error),1);return}
+  toast('Contraseña guardada ✓');history.replaceState(null,'',location.pathname);
+  const{data:{session}}=await sb.auth.getSession();if(session)entrar(session,true);
+});
+async function entrar(session,forzar){
+  const u=session.user;
+  if(UID===u.id&&!forzar)return;
+  UID=u.id;EMAIL=u.email||'';K='caja-facil-v1:'+UID;KQ='caja-facil-cola:'+UID;KR='caja-facil-rech:'+UID;
+  st=normalize(lsGet(K,null));cola=lsGet(KQ,{});rech=lsGet(KR,[]);susp=false;
+  if(!st.negocio&&u.user_metadata&&u.user_metadata.negocio)st.negocio=u.user_metadata.negocio;
+  $('uEm').textContent=EMAIL;
+  mostrar('app');drawAll();route();estado();
+  sb.rpc('es_admin').then(({data})=>{$('admBtn').hidden=data!==true},()=>{});
+  await descargar();subir();
+}
+function salirLocal(){UID=null;cola={};st=structuredClone(DEF);susp=false;$('admBtn').hidden=true;mostrar('auth');modoAuth('in')}
+$('uOut').addEventListener('click',()=>{
+  if(pend()){subir();toast('Espera: faltan '+pend()+' registros por subir a la nube',1);return}
+  confirmBox('¿Cerrar sesión?','Tus datos quedan guardados en la nube. Para volver, entra con tu correo y contraseña.',async()=>{
+    try{localStorage.removeItem(K);localStorage.removeItem(KQ)}catch(e){}
+    await sb.auth.signOut({scope:'local'});salirLocal();
+  },'Sí, salir');
+});
+$('uSync').addEventListener('click',async()=>{await subir();toast(await descargar()?'Actualizado ✓':'Sin internet, se actualiza después',!navigator.onLine)});
+$('sOtra').addEventListener('click',async()=>{await revisarCuenta();if(susp)toast('Sigue pausado. Avisa a C.E.O_DATA que ya pagaste.',1);else{toast('¡Reactivado! ✓');descargar()}});
+$('sSal').addEventListener('click',async()=>{await sb.auth.signOut({scope:'local'});salirLocal()});
+addEventListener('online',()=>{estado();subir();descargar()});
+addEventListener('offline',estado);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&UID&&Date.now()-ultimaBajada>60000){subir();descargar()}});
+
+/* instalar como app */
+let instEv=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;$('instBtn').hidden=false});
+$('instBtn').addEventListener('click',async()=>{if(!instEv)return;instEv.prompt();try{await instEv.userChoice}catch(e){}instEv=null;$('instBtn').hidden=true});
+addEventListener('appinstalled',()=>{$('instBtn').hidden=true;toast('App instalada ✓')});
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+/* arranque */
+if(!sb){mostrar('auth');modoAuth('in');aviso('No se pudo cargar la conexión. Revisa tu internet y vuelve a abrir la app.',1)}
+else{
+  if(RECOV)mostrar('rec');else{mostrar('auth');$('auth').hidden=true}
+  sb.auth.onAuthStateChange((ev,session)=>setTimeout(()=>{
+    if(ev==='PASSWORD_RECOVERY'){mostrar('rec');return}
+    if(ev==='SIGNED_OUT'){if(UID)salirLocal();return}
+    if(!$('rec').hidden)return;
+    if(ev==='INITIAL_SESSION'&&!session){mostrar('auth');modoAuth('in');return}
+    if(session&&(ev==='INITIAL_SESSION'||ev==='SIGNED_IN'))entrar(session);
+  },0));
+}
+
 }
 </script>
 </body>
