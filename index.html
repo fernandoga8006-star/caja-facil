@@ -304,6 +304,17 @@ body.out nav,body.out main,body.out header{display:none}
   <p class="note" id="tSub"></p>
 </section>
 <section>
+  <h2>Dinero real en caja (cortes)</h2>
+  <p class="note" style="margin-top:0">Lo que vale es lo que hay físicamente en la caja, según tus cortes.</p>
+  <div class="enCaja" style="margin-top:8px"><span>Hay en caja (contado)</span><b id="kCaja">$0</b></div>
+  <div class="edo" style="margin-top:6px">
+    <div class="row"><span>Debía haber según ventas</span><b id="kEsp">$0</b></div>
+    <div class="row"><span>Diferencia</span><b id="kDif">$0</b></div>
+  </div>
+  <p class="msg" id="kSin" style="margin-top:8px" hidden></p>
+  <div id="kDias" style="margin-top:6px"></div>
+</section>
+<section>
   <h2>Desde el inicio</h2>
   <div class="edo">
     <div class="row"><span>Ventas</span><b id="aVen">$0</b></div>
@@ -686,6 +697,13 @@ function drawTab(){
   $('tVen').textContent=money(ven);$('tInv').textContent=neg(inv);$('tGas').textContent=neg(gas);ponUti('tUtiB',$('tUti'),uti);
   $('tTic').textContent=money(S.length?ven/S.length:0);$('tNum').textContent=S.length;
   $('tSub').textContent=(a!==b?'Del '+dshort(a)+' al '+dshort(b)+'. ':'')+'Utilidad = ventas − inversión − gastos.';
+  const dias=[...new Set([...S.map(dayOf),...Object.keys(st.cortes).filter(k=>inR(k)&&st.cortes[k].g)])].sort().reverse();
+  const con=dias.filter(k=>st.cortes[k]&&st.cortes[k].g&&cTotal(st.cortes[k])>0),sin=dias.filter(k=>!con.includes(k)),R=con.map(corteOf);
+  const kc=sum(R,r=>r.cont),ke=sum(R,r=>r.esp),kd=kc-ke;
+  $('kCaja').textContent=con.length?money(kc):'Sin corte';$('kEsp').textContent=con.length?money(ke):'—';
+  const kD=$('kDif');kD.className=!con.length?'':Math.abs(kd)<0.01||kd>0?'pos':'neg';kD.textContent=!con.length?'—':Math.abs(kd)<0.01?'Cuadra ✓':kd>0?'Sobra '+money(kd):'Falta '+money(-kd);
+  const ks=$('kSin');ks.hidden=!sin.length;ks.textContent=sin.length?(con.length?'Días sin corte ('+sin.length+'): ':'No hay corte en este periodo: ')+sin.slice(0,6).map(dshort).join(', ')+(sin.length>6?'…':'')+'. Sin corte no se sabe cuánto dinero hay de verdad.':'';
+  $('kDias').innerHTML=con.map((k,i)=>{const r=R[i],[t,cl]=difTxt(r);return `<div class="row"><span>${esc(dshort(k))}</span><span><b>${money(r.cont)}</b> · <b class="${cl}">${t}</b></span></div>`}).join('');
   const aV=sum(st.sales,v=>v.t),aI=sum(st.gastos.filter(g=>g.tipo==='inv'),g=>g.monto),aG=sum(st.gastos.filter(g=>g.tipo==='gasto'),g=>g.monto);
   $('aVen').textContent=money(aV);$('aInv').textContent=neg(aI);$('aGas').textContent=neg(aG);ponUti('aUtiB',$('aUti'),aV-aI-aG);
   const days={},dd=k=>days[k]=days[k]||{v:0,g:0,i:0};S.forEach(v=>dd(dayOf(v)).v+=v.t);G.forEach(g=>dd(g.d).g+=g.monto);I.forEach(g=>dd(g.d).i+=g.monto);

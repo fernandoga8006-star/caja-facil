@@ -161,7 +161,7 @@ async function verNegocio(uid){
       q(sb.from('perfiles').select('negocio,productos,activo,creado,acepto_aviso,aviso_version').eq('user_id',uid).maybeSingle()),
       todas('ventas','id,fecha,hora,total,pago,items,borrado,creado',uid,'id'),
       todas('gastos','id,tipo,fecha,categoria,descripcion,monto,de_caja,borrado',uid,'id'),
-      todas('cortes','fecha,fondo,contado,actualizado',uid,'fecha')]);
+      todas('cortes','fecha,fondo,contado,guardado,actualizado',uid,'fecha')]);
     A.det={uid,n,pf,vs,gs,cs};
   }catch(e){app(`<section class="err">${esc(emsg(e))}</section>`);return}
   detalle();
@@ -195,7 +195,11 @@ function detalle(){
   <section><h2>Lo más vendido</h2>${tp.length?tp.slice(0,15).map(([k,p])=>`<div class="bar"><span>${esc(k)} · <b>${p.n}</b></span><b>${money(p.t)}</b><i style="width:${p.t/tm*100}%"></i></div>`).join(''):'<div class="empty">Sin ventas</div>'}
     <h2 style="margin-top:14px">Gastos por categoría</h2>${cats.length?cats.map(([c,m])=>`<div class="bar"><span>${esc(c)}</span><b>${money(m)}</b><i class="g" style="width:${m/cm*100}%"></i></div>`).join(''):'<div class="empty">Sin gastos</div>'}</section>
   <section><h2>Últimas ventas</h2>${S.length?S.slice(-25).reverse().map(v=>`<div class="row"><span>${esc((Array.isArray(v.items)?v.items:[]).map(l=>l.cant+' '+l.nombre).join(', '))}<span class="sub">${esc(dshort(v.fecha))} ${esc(v.hora||'')}</span></span><b>${money(v.total)}</b></div>`).join(''):'<div class="empty">Sin ventas</div>'}</section>
-  <section><h2>Cortes de caja</h2>${cs.length?cs.slice(-15).reverse().filter(c=>+c.contado>0).map(c=>`<div class="row"><span>${esc(dshort(c.fecha))}<span class="sub">fondo ${money(c.fondo)}</span></span><b>${money(c.contado)}</b></div>`).join('')||'<div class="empty">Sin cortes</div>':'<div class="empty">Sin cortes</div>'}
+  <section><h2>Dinero real en caja (cortes)</h2>${(()=>{
+    const K=cs.filter(c=>c.guardado&&+c.contado>0&&inR(c.fecha)).map(c=>{const v=sum(VS.filter(x=>x.fecha===c.fecha),x=>+x.total),g=sum(GS.filter(x=>x.tipo==='gasto'&&x.de_caja&&x.fecha===c.fecha),x=>+x.monto),esp=+c.fondo+v-g;return{f:c.fecha,cont:+c.contado,esp,dif:+c.contado-esp}}).reverse();
+    const sinC=Object.keys(dias).filter(k=>!K.some(x=>x.f===k)).length,kc=sum(K,x=>x.cont),kd=sum(K,x=>x.dif);
+    const dt=d=>Math.abs(d)<0.01?'<b class="pos">Cuadra</b>':d>0?'<b class="pos">Sobra '+money(d)+'</b>':'<b class="neg">Falta '+money(-d)+'</b>';
+    return K.length?`<div class="stats"><div class="stat hi"><span>Hay en caja (contado)</span><b>${money(kc)}</b></div><div class="stat"><span>Debía haber</span><b>${money(sum(K,x=>x.esp))}</b></div><div class="stat"><span>Diferencia</span><b>${dt(kd)}</b></div></div>${sinC?`<p class="note">${sinC} día(s) con ventas sin corte.</p>`:''}`+K.slice(0,20).map(x=>`<div class="row"><span>${esc(dshort(x.f))}</span><span><b>${money(x.cont)}</b> · ${dt(x.dif)}</span></div>`).join(''):'<div class="empty">Sin cortes en este periodo</div>';})()}
     <h2 style="margin-top:14px">Sus productos (${prods.length})</h2>${prods.length?prods.map(p=>`<div class="row"><span>${esc(p.nombre)}</span><b>${money(p.precio)}</b></div>`).join(''):'<div class="empty">Aún no agrega productos</div>'}</section>
   </div>`);
 }
