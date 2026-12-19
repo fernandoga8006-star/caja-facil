@@ -908,7 +908,9 @@ function sumarRespaldo(s){
     v.d=v.d||dayOf(v);v.q=v.q||{};v.pr=v.pr||{};v.nm=v.nm||Object.fromEntries(Object.keys(v.q).map(k=>[k,s.names[k]||k]));v.h=v.h||'';
     st.sales.push(v);ids.add(v.id);encV(v,false,true);n++});
   s.gastos.forEach(g=>{if(!g||g.id==null||gids.has(g.id)||!(g.monto>0)||!g.d)return;st.gastos.push(g);gids.add(g.id);encG(g,false,true);n++});
-  Object.keys(s.cortes).forEach(k=>{if(cTotal(st.cortes[k])>0||!(cTotal(s.cortes[k])>0))return;st.cortes[k]={c:s.cortes[k].c||{},f:s.cortes[k].f||0};encC(k,true);n++});
+  Object.keys(s.cortes).forEach(k=>{const o=s.cortes[k];if(!o||cTotal(st.cortes[k])>0||st.cortes[k]&&st.cortes[k].a)return;if(!(cTotal(o)>0)&&!o.a&&!(o.f>0))return;
+    const c={c:o.c||{},f:o.f||0};if(guardado(o))c.g=o.g;if(o.a)c.a=o.a;if(o.z)c.z=o.z;st.cortes[k]=c;encC(k,true);n++});
+  if(st.horaCierre==null&&s.horaCierre!=null){st.horaCierre=s.horaCierre;encP(true)}
   st.sales.sort((a,b)=>a.id-b.id);st.gastos.sort((a,b)=>a.id-b.id);
   store();saveCola();estado();programar(300);return n;
 }
