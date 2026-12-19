@@ -646,14 +646,14 @@ function drawCorteCalc(){
   const abierta=r.c.a&&!r.c.z;$('cSave').textContent=abierta?'Cerrar caja y guardar corte':'Guardar corte';
   const e=$('cEst'),g=r.c.g;
   if(g){e.className='cEst ok';e.textContent='✓ Corte guardado'+(g.length>10&&!g.endsWith('T23:59:00')?' a las '+new Date(g).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'}):'')}
-  else if(r.cont>0){e.className='cEst pend';e.textContent='Falta guardar: toca “'+$('cSave').textContent+'”'}
+  else if(r.cont>0){e.className='cEst ok';e.textContent=abierta?'✓ Conteo guardado. Al terminar toca “Cerrar caja y guardar corte”':'✓ Conteo guardado'}
   else{e.className='cEst';e.textContent=''}
   drawCorteHist();
 }
 function drawCorteHist(){
-  const set=new Set([...st.sales.map(dayOf),...st.gastos.map(g=>g.d),...Object.keys(st.cortes).filter(k=>st.cortes[k].g)]);
+  const set=new Set([...st.sales.map(dayOf),...st.gastos.map(g=>g.d),...Object.keys(st.cortes).filter(k=>cTotal(st.cortes[k])>0)]);
   const ks=[...set].sort().reverse().slice(0,90);
-  $('cHist').innerHTML=ks.length?ks.map(k=>{const r=corteOf(k),gu=r.c.g&&r.cont>0,[t,cl]=gu?difTxt(r):['Sin corte',''];
+  $('cHist').innerHTML=ks.length?ks.map(k=>{const r=corteOf(k),gu=r.cont>0,[t,cl]=gu?difTxt(r):['Sin corte',''];
     return `<button class="chist" data-cd="${k}"><b>${esc(dname(k))}</b><span class="en ${r.uti>=0?'':'neg'}">${money(r.uti)}</span><small>Ventas ${money(r.ven)}${r.invD?' − inversión '+money(r.invD):''} − gastos ${money(r.gasT)} = utilidad ${money(r.uti)}<br>${gu?'En caja '+money(r.cont)+' · ':''}<b class="${cl}" style="display:inline">${t}</b>${r.c.a?' · abrió '+hhmm(r.c.a)+(r.c.z?' · cerró '+hhmm(r.c.z):''):''}</small></button>`}).join('')
     :'<div class="empty">Aún no hay días registrados</div>';
 }
@@ -697,12 +697,14 @@ function drawTab(){
   $('tVen').textContent=money(ven);$('tInv').textContent=neg(inv);$('tGas').textContent=neg(gas);ponUti('tUtiB',$('tUti'),uti);
   $('tTic').textContent=money(S.length?ven/S.length:0);$('tNum').textContent=S.length;
   $('tSub').textContent=(a!==b?'Del '+dshort(a)+' al '+dshort(b)+'. ':'')+'Utilidad = ventas − inversión − gastos.';
-  const dias=[...new Set([...S.map(dayOf),...Object.keys(st.cortes).filter(k=>inR(k)&&st.cortes[k].g)])].sort().reverse();
-  const con=dias.filter(k=>st.cortes[k]&&st.cortes[k].g&&cTotal(st.cortes[k])>0),sin=dias.filter(k=>!con.includes(k)),R=con.map(corteOf);
+  const dias=[...new Set([...S.map(dayOf),...Object.keys(st.cortes).filter(k=>inR(k)&&cTotal(st.cortes[k])>0)])].sort().reverse();
+  const con=dias.filter(k=>st.cortes[k]&&cTotal(st.cortes[k])>0),sin=dias.filter(k=>!con.includes(k)),R=con.map(corteOf);
   const kc=sum(R,r=>r.cont),ke=sum(R,r=>r.esp),kd=kc-ke;
   $('kCaja').textContent=con.length?money(kc):'Sin corte';$('kEsp').textContent=con.length?money(ke):'—';
   const kD=$('kDif');kD.className=!con.length?'':Math.abs(kd)<0.01||kd>0?'pos':'neg';kD.textContent=!con.length?'—':Math.abs(kd)<0.01?'Cuadra ✓':kd>0?'Sobra '+money(kd):'Falta '+money(-kd);
   const ks=$('kSin');ks.hidden=!sin.length;ks.textContent=sin.length?(con.length?'Días sin corte ('+sin.length+'): ':'No hay corte en este periodo: ')+sin.slice(0,6).map(dshort).join(', ')+(sin.length>6?'…':'')+'. Sin corte no se sabe cuánto dinero hay de verdad.':'';
+  const ult=Object.keys(st.cortes).filter(k=>cTotal(st.cortes[k])>0).sort().pop();
+  if(!con.length&&ult){const r=corteOf(ult),[t,cl]=difTxt(r);ks.hidden=false;ks.textContent+=' Tu último corte: '+dname(ult)+', en caja '+money(r.cont)+' ('+t+').'}
   $('kDias').innerHTML=con.map((k,i)=>{const r=R[i],[t,cl]=difTxt(r);return `<div class="row"><span>${esc(dshort(k))}</span><span><b>${money(r.cont)}</b> · <b class="${cl}">${t}</b></span></div>`}).join('');
   const aV=sum(st.sales,v=>v.t),aI=sum(st.gastos.filter(g=>g.tipo==='inv'),g=>g.monto),aG=sum(st.gastos.filter(g=>g.tipo==='gasto'),g=>g.monto);
   $('aVen').textContent=money(aV);$('aInv').textContent=neg(aI);$('aGas').textContent=neg(aG);ponUti('aUtiB',$('aUti'),aV-aI-aG);
