@@ -92,6 +92,9 @@ textarea{font-size:14px;font-weight:500;min-height:90px}
 .jor b{font-size:20px;display:block}.jor small{color:var(--soft);font-size:14px;display:block;line-height:1.3}
 .jor.on{border-color:var(--okb);background:light-dark(#eaf6ee,#16301f)}.jor.vie{border-color:var(--red)}
 .jor button{background:var(--cin)}.jor .ab{background:var(--okb);color:#fff;font-size:18px;min-height:52px}
+.edo .row{font-size:19px;padding:8px 0}.edo .row b{font-size:22px}
+.uti{margin-top:8px;padding:12px 14px;border-radius:14px;display:flex;justify-content:space-between;align-items:baseline;gap:8px;color:#fff;font-weight:800;font-size:20px;background:var(--okb)}
+.uti b{font-size:34px;line-height:1.1}.uti.mal{background:var(--red)}
 .enCaja{margin-top:14px;padding:14px;border-radius:14px;background:var(--red);color:#fff;display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-weight:700;font-size:20px}
 .enCaja b{font-size:40px;line-height:1}
 .cEst{text-align:center;font-weight:700;margin:8px 0 0;color:var(--soft)}.cEst.ok{color:var(--ok)}.cEst.pend{color:var(--red2)}
@@ -205,7 +208,7 @@ body.out nav,body.out main,body.out header{display:none}
     <div class="stat hi"><span>Gastos</span><b id="gTot">$0</b></div>
     <div class="stat"><span>Salió de la caja</span><b id="gCajaT">$0</b></div>
     <div class="stat"><span>Ventas</span><b id="gVen">$0</b></div>
-    <div class="stat"><span>Utilidad (ventas − gastos)</span><b id="gQueda">$0</b></div>
+    <div class="stat"><span>Utilidad (ventas − inversión − gastos)</span><b id="gQueda">$0</b></div>
   </div>
   <div id="gCats"></div>
   <h3>Gasto por gasto</h3>
@@ -262,9 +265,12 @@ body.out nav,body.out main,body.out header{display:none}
   <label for="fondo">Fondo con el que empezaste (cambio inicial)</label>
   <input id="fondo" type="number" inputmode="decimal" min="0" placeholder="0">
   <h3 style="margin-top:16px">Resultado del día</h3>
+  <div class="edo">
   <div class="row"><span>Ventas</span><b id="cVen">$0</b></div>
-  <div class="row"><span>− Gastos</span><b id="cGasT">$0</b></div>
-  <div class="row" style="font-size:20px"><b>= Utilidad</b><b id="cUti">$0</b></div>
+  <div class="row"><span>− Inversión</span><b id="cInv" class="neg">$0</b></div>
+  <div class="row"><span>− Gastos</span><b id="cGasT" class="neg">$0</b></div>
+  <div class="uti" id="cUtiB"><span>= Utilidad</span><b id="cUti">$0</b></div>
+  </div>
   <h3 style="margin-top:16px">Dinero en caja</h3>
   <div class="row"><span>Fondo inicial</span><b id="cFon">$0</b></div>
   <div class="row"><span>+ Ventas</span><b id="cVen2">$0</b></div>
@@ -288,20 +294,23 @@ body.out nav,body.out main,body.out header{display:none}
 <section>
   <div class="seg" id="per"><button data-p="hoy" class="on">Hoy</button><button data-p="7">7 días</button><button data-p="mes">Mes</button><button data-p="todo">Todo</button></div>
   <h2 style="margin-top:12px" id="tTitle">Resultados</h2>
-  <div class="stats">
-    <div class="stat hi"><span>Utilidad</span><b id="tUti">$0</b></div>
-    <div class="stat"><span>Ventas</span><b id="tVen">$0</b></div>
-    <div class="stat"><span>Gastos</span><b id="tGas">$0</b></div>
-    <div class="stat"><span>Ticket promedio</span><b id="tTic">$0</b></div>
+  <div class="edo">
+    <div class="row"><span>Ventas</span><b id="tVen">$0</b></div>
+    <div class="row"><span>− Inversión</span><b id="tInv" class="neg">$0</b></div>
+    <div class="row"><span>− Gastos</span><b id="tGas" class="neg">$0</b></div>
+    <div class="uti" id="tUtiB"><span>= Utilidad</span><b id="tUti">$0</b></div>
   </div>
+  <div class="stats" style="margin-top:10px"><div class="stat"><span>Ticket promedio</span><b id="tTic">$0</b></div><div class="stat"><span>Núm. de ventas</span><b id="tNum">0</b></div></div>
   <p class="note" id="tSub"></p>
 </section>
 <section>
-  <h2 id="iTitle">Recuperación de la inversión</h2>
-  <div class="meter"><i id="iBar" style="width:0"></i></div>
-  <div class="row"><span>Invertido</span><b id="iInv">$0</b></div>
-  <div class="row"><span>Utilidad acumulada (desde el inicio)</span><b id="iAcu">$0</b></div>
-  <div class="row"><span id="iFalL">Falta por recuperar</span><b id="iFal">$0</b></div>
+  <h2>Desde el inicio</h2>
+  <div class="edo">
+    <div class="row"><span>Ventas</span><b id="aVen">$0</b></div>
+    <div class="row"><span>− Inversión</span><b id="aInv" class="neg">$0</b></div>
+    <div class="row"><span>− Gastos</span><b id="aGas" class="neg">$0</b></div>
+    <div class="uti" id="aUtiB"><span>= Utilidad total</span><b id="aUti">$0</b></div>
+  </div>
 </section>
 <section>
   <h2>Ventas y gastos por día</h2>
@@ -538,7 +547,7 @@ function gRange(){const t=today(),d=new Date();
 function drawGastos(){
   const[a,b]=gRange(),inR=k=>k>=a&&k<=b;
   const gs=st.gastos.filter(g=>g.tipo==='gasto'&&inR(g.d)).sort((x,y)=>y.d.localeCompare(x.d)||y.id-x.id);
-  const ven=sum(st.sales.filter(v=>inR(dayOf(v))),v=>v.t),tot=sum(gs,g=>g.monto),qd=ven-tot;
+  const ven=sum(st.sales.filter(v=>inR(dayOf(v))),v=>v.t),tot=sum(gs,g=>g.monto),qd=ven-sum(st.gastos.filter(g=>g.tipo==='inv'&&inR(g.d)),g=>g.monto)-tot;
   $('gDiaRow').style.display=gPer==='dia'?'':'none';
   $('gRango').textContent=gPer==='dia'?dname(sel):gPer==='todo'?'Desde el inicio':'Del '+dname(a)+' al '+dname(b);
   $('gTot').textContent=money(tot);$('gCajaT').textContent=money(sum(gs.filter(g=>g.caja),g=>g.monto));$('gVen').textContent=money(ven);
@@ -609,14 +618,14 @@ function drawCorte(){
 }
 function corteOf(k){
   const c=st.cortes[k]||{c:{},f:0},cont=cTotal(c),f=c.f||0,ven=sum(salesOn(k),v=>v.t),gas=sum(gastosOn(k).filter(g=>g.caja),g=>g.monto),esp=f+ven-gas;
-  const gasT=sum(gastosOn(k),g=>g.monto);return{c,cont,f,ven,gas,gasT,uti:ven-gasT,esp,dif:cont-esp,ent:cont-f};
+  const gasT=sum(gastosOn(k),g=>g.monto),invD=sum(st.gastos.filter(g=>g.tipo==='inv'&&g.d===k),g=>g.monto);return{c,cont,f,ven,gas,gasT,invD,uti:ven-invD-gasT,esp,dif:cont-esp,ent:cont-f};
 }
 function difTxt(r){if(!(r.cont>0))return['Sin corte',''];if(Math.abs(r.dif)<0.01)return['Cuadra','pos'];return r.dif>0?['Sobra '+money(r.dif),'pos']:['Falta '+money(-r.dif),'neg']}
 function drawCorteCalc(){
   const r=corteOf(sel);
   DEN.forEach(d=>{const s=$('s-'+d.k);if(s){const n=r.c.c[d.k]||0;s.textContent=n?money(n*d.v):''}});
   $('cCaja').textContent=money(r.cont);
-  $('cVen').textContent=money(r.ven);$('cGasT').textContent=money(r.gasT);$('cUti').textContent=money(r.uti);$('cUti').className=r.uti>=0?'pos':'neg';
+  $('cVen').textContent=money(r.ven);$('cInv').textContent=neg(r.invD);$('cGasT').textContent=neg(r.gasT);ponUti('cUtiB',$('cUti'),r.uti);
   $('cFon').textContent=money(r.f);$('cVen2').textContent=money(r.ven);$('cGas').textContent=money(r.gas);$('cEsp').textContent=money(r.esp);$('cCont').textContent=r.cont>0?money(r.cont):'Sin contar';$('cEnt').textContent=r.cont>0?money(r.ent):'—';
   const el=$('cDif');
   if(!(r.cont>0)){el.className='change';$('cDifL').textContent='Sin corte: cuenta el dinero y aquí te digo si cuadra';$('cDifV').textContent=''}
@@ -631,10 +640,10 @@ function drawCorteCalc(){
   drawCorteHist();
 }
 function drawCorteHist(){
-  const set=new Set([...st.sales.map(dayOf),...st.gastos.filter(g=>g.tipo==='gasto').map(g=>g.d),...Object.keys(st.cortes).filter(k=>st.cortes[k].g)]);
+  const set=new Set([...st.sales.map(dayOf),...st.gastos.map(g=>g.d),...Object.keys(st.cortes).filter(k=>st.cortes[k].g)]);
   const ks=[...set].sort().reverse().slice(0,90);
   $('cHist').innerHTML=ks.length?ks.map(k=>{const r=corteOf(k),gu=r.c.g&&r.cont>0,[t,cl]=gu?difTxt(r):['Sin corte',''];
-    return `<button class="chist" data-cd="${k}"><b>${esc(dname(k))}</b><span class="en ${r.uti>=0?'':'neg'}">${money(r.uti)}</span><small>Ventas ${money(r.ven)} − gastos ${money(r.gasT)} = utilidad ${money(r.uti)}<br>${gu?'En caja '+money(r.cont)+' · ':''}<b class="${cl}" style="display:inline">${t}</b>${r.c.a?' · abrió '+hhmm(r.c.a)+(r.c.z?' · cerró '+hhmm(r.c.z):''):''}</small></button>`}).join('')
+    return `<button class="chist" data-cd="${k}"><b>${esc(dname(k))}</b><span class="en ${r.uti>=0?'':'neg'}">${money(r.uti)}</span><small>Ventas ${money(r.ven)}${r.invD?' − inversión '+money(r.invD):''} − gastos ${money(r.gasT)} = utilidad ${money(r.uti)}<br>${gu?'En caja '+money(r.cont)+' · ':''}<b class="${cl}" style="display:inline">${t}</b>${r.c.a?' · abrió '+hhmm(r.c.a)+(r.c.z?' · cerró '+hhmm(r.c.z):''):''}</small></button>`}).join('')
     :'<div class="empty">Aún no hay días registrados</div>';
 }
 $('cHist').addEventListener('click',e=>{const b=e.target.closest('[data-cd]');if(!b)return;setDay(b.dataset.cd);window.scrollTo(0,0)});
@@ -653,7 +662,7 @@ $('cClr').addEventListener('click',()=>confirmBox('¿Limpiar el conteo?','Se bor
 $('cCopy').addEventListener('click',()=>{
   const r=corteOf(sel);
   copy(['Corte de caja · '+(st.negocio?st.negocio+' · ':'')+dname(sel),...DEN.filter(d=>r.c.c[d.k]).map(d=>d.t+' '+d.n+' × '+r.c.c[d.k]+' = '+money(r.c.c[d.k]*d.v)),
-    'Ventas: '+money(r.ven)+' − gastos: '+money(r.gasT)+' = utilidad: '+money(r.uti),'Efectivo contado: '+money(r.cont),'Fondo inicial: '+money(r.f),'Ventas: '+money(r.ven),'Gastos de la caja: '+money(r.gas),'Debe haber: '+money(r.esp),
+    'Ventas: '+money(r.ven)+(r.invD?' − inversión: '+money(r.invD):'')+' − gastos: '+money(r.gasT)+' = utilidad: '+money(r.uti),'Efectivo contado: '+money(r.cont),'Fondo inicial: '+money(r.f),'Ventas: '+money(r.ven),'Gastos de la caja: '+money(r.gas),'Debe haber: '+money(r.esp),
     !(r.cont>0)?'Sin corte':Math.abs(r.dif)<0.01?'Cuadra exacto':(r.dif>0?'Sobra: ':'Falta: ')+money(Math.abs(r.dif)),'Entrega (sin fondo): '+money(r.ent)].join('\n'),'Corte copiado');
 });
 
@@ -664,27 +673,24 @@ function range(){
   if(per==='hoy')return[t,t,'Hoy'];
   if(per==='7'){const d=new Date();d.setDate(d.getDate()-6);return[dkey(d),t,'Últimos 7 días']}
   if(per==='mes'){const d=new Date();return[dkey(new Date(d.getFullYear(),d.getMonth(),1)),t,'Este mes']}
-  const all=[...st.sales.map(dayOf),...st.gastos.filter(g=>g.tipo==='gasto').map(g=>g.d)].sort();
+  const all=[...st.sales.map(dayOf),...st.gastos.map(g=>g.d)].sort();
   return[all[0]||t,t,'Desde el inicio'];
 }
+const neg=n=>n>0?money(-n):money(0);
+function ponUti(box,el,n){el.textContent=money(n);$(box).classList.toggle('mal',n<0)}
 function drawTab(){
   const[a,b,label]=range(),inR=k=>k>=a&&k<=b;
-  const S=st.sales.filter(v=>inR(dayOf(v))),G=st.gastos.filter(g=>g.tipo==='gasto'&&inR(g.d));
-  const ven=sum(S,v=>v.t),gas=sum(G,g=>g.monto),uti=ven-gas;
+  const S=st.sales.filter(v=>inR(dayOf(v))),G=st.gastos.filter(g=>g.tipo==='gasto'&&inR(g.d)),I=st.gastos.filter(g=>g.tipo==='inv'&&inR(g.d));
+  const ven=sum(S,v=>v.t),gas=sum(G,g=>g.monto),inv=sum(I,g=>g.monto),uti=ven-inv-gas;
   $('tTitle').textContent=label;
-  $('tUti').textContent=money(uti);
-  $('tVen').textContent=money(ven);$('tGas').textContent=money(gas);$('tTic').textContent=money(S.length?ven/S.length:0);
-  $('tSub').textContent=S.length+' venta'+(S.length===1?'':'s')+(a!==b?' · del '+dshort(a)+' al '+dshort(b):'')+'. Utilidad = ventas − gastos del día (sin contar la inversión).';
-  const inv=sum(st.gastos.filter(g=>g.tipo==='inv'),g=>g.monto),acu=sum(st.sales,v=>v.t)-sum(st.gastos.filter(g=>g.tipo==='gasto'),g=>g.monto);
-  const pct=inv>0?Math.max(0,Math.min(100,acu/inv*100)):0;
-  $('iBar').style.width=pct+'%';$('iInv').textContent=money(inv);$('iAcu').textContent=money(acu);
-  $('iTitle').textContent=inv>0?'Recuperación de la inversión: '+Math.round(pct)+'%':'Recuperación de la inversión';
-  if(inv<=0){$('iFalL').textContent='Registra tu inversión en Gastos';$('iFal').textContent=''}
-  else if(acu>=inv){$('iFalL').textContent='¡Inversión recuperada! Utilidad extra';$('iFal').textContent=money(acu-inv)}
-  else{$('iFalL').textContent='Falta por recuperar';$('iFal').textContent=money(inv-acu)}
-  const days={};S.forEach(v=>{const k=dayOf(v);(days[k]=days[k]||{v:0,g:0}).v+=v.t});G.forEach(g=>{(days[g.d]=days[g.d]||{v:0,g:0}).g+=g.monto});
-  const dk=Object.keys(days).sort().reverse(),mx=Math.max(1,...dk.map(k=>Math.max(days[k].v,days[k].g)));
-  $('tDias').innerHTML=dk.length?dk.map(k=>{const d=days[k];return `<div class="dbar"><b>${esc(dshort(k))}</b><div><i style="width:${d.v/mx*100}%;background:var(--red)"></i><span>Ventas ${money(d.v)} · Gastos ${money(d.g)} · Utilidad <b class="${d.v-d.g>=0?'pos':'neg'}">${money(d.v-d.g)}</b></span><i style="width:${d.g/mx*100}%;background:var(--gold)"></i></div></div>`}).join('')
+  $('tVen').textContent=money(ven);$('tInv').textContent=neg(inv);$('tGas').textContent=neg(gas);ponUti('tUtiB',$('tUti'),uti);
+  $('tTic').textContent=money(S.length?ven/S.length:0);$('tNum').textContent=S.length;
+  $('tSub').textContent=(a!==b?'Del '+dshort(a)+' al '+dshort(b)+'. ':'')+'Utilidad = ventas − inversión − gastos.';
+  const aV=sum(st.sales,v=>v.t),aI=sum(st.gastos.filter(g=>g.tipo==='inv'),g=>g.monto),aG=sum(st.gastos.filter(g=>g.tipo==='gasto'),g=>g.monto);
+  $('aVen').textContent=money(aV);$('aInv').textContent=neg(aI);$('aGas').textContent=neg(aG);ponUti('aUtiB',$('aUti'),aV-aI-aG);
+  const days={},dd=k=>days[k]=days[k]||{v:0,g:0,i:0};S.forEach(v=>dd(dayOf(v)).v+=v.t);G.forEach(g=>dd(g.d).g+=g.monto);I.forEach(g=>dd(g.d).i+=g.monto);
+  const dk=Object.keys(days).sort().reverse(),mx=Math.max(1,...dk.map(k=>Math.max(days[k].v,days[k].g+days[k].i)));
+  $('tDias').innerHTML=dk.length?dk.map(k=>{const d=days[k],u=d.v-d.i-d.g;return `<div class="dbar"><b>${esc(dshort(k))}</b><div><i style="width:${d.v/mx*100}%;background:var(--red)"></i><span>Ventas ${money(d.v)}${d.i?' · inversión '+neg(d.i):''} · gastos ${neg(d.g)} · utilidad <b class="${u>=0?'pos':'neg'}">${money(u)}</b></span><i style="width:${(d.g+d.i)/mx*100}%;background:var(--gold)"></i></div></div>`}).join('')
     :'<div class="empty">Sin movimientos en este periodo</div>';
   const top=Object.values(prodTotals(S)).sort((x,y)=>y.t-x.t),tm=Math.max(1,...top.map(p=>p.t));
   $('tTop').innerHTML=top.length?top.map(p=>`<div class="bar"><span>${esc(p.name)} · <b>${p.n}</b> pzas</span><b>${money(p.t)}</b><i style="width:${p.t/tm*100}%"></i></div>`).join(''):'<div class="empty">Sin ventas en este periodo</div>';
@@ -695,8 +701,8 @@ function drawTab(){
 $('per').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;per=b.dataset.p;$$('#per button').forEach(x=>x.classList.toggle('on',x===b));drawTab()});
 $('tCopy').addEventListener('click',()=>{
   const[a,b,label]=range(),inR=k=>k>=a&&k<=b;
-  const S=st.sales.filter(v=>inR(dayOf(v))),G=st.gastos.filter(g=>g.tipo==='gasto'&&inR(g.d)),ven=sum(S,v=>v.t),gas=sum(G,g=>g.monto);
-  copy([(st.negocio||'Reporte')+' · '+label+(a!==b?' ('+a+' a '+b+')':' ('+a+')'),'Ventas: '+money(ven)+' ('+S.length+')','Gastos: '+money(gas),'Utilidad: '+money(ven-gas),'',
+  const S=st.sales.filter(v=>inR(dayOf(v))),ven=sum(S,v=>v.t),gas=sum(st.gastos.filter(g=>g.tipo==='gasto'&&inR(g.d)),g=>g.monto),inv=sum(st.gastos.filter(g=>g.tipo==='inv'&&inR(g.d)),g=>g.monto);
+  copy([(st.negocio||'Reporte')+' · '+label+(a!==b?' ('+a+' a '+b+')':' ('+a+')'),'Ventas: '+money(ven)+' ('+S.length+')','− Inversión: '+money(inv),'− Gastos: '+money(gas),'= Utilidad: '+money(ven-inv-gas),'',
     'Lo más vendido:',...Object.values(prodTotals(S)).sort((x,y)=>y.t-x.t).map(p=>'- '+p.name+': '+p.n+' = '+money(p.t))].join('\n'),'Reporte copiado');
 });
 
