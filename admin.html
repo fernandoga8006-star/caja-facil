@@ -196,14 +196,17 @@ function detalle(){
     <h2 style="margin-top:14px">Gastos por categoría</h2>${cats.length?cats.map(([c,m])=>`<div class="bar"><span>${esc(c)}</span><b>${money(m)}</b><i class="g" style="width:${m/cm*100}%"></i></div>`).join(''):'<div class="empty">Sin gastos</div>'}</section>
   <section><h2>Últimas ventas</h2>${S.length?S.slice(-25).reverse().map(v=>`<div class="row"><span>${esc((Array.isArray(v.items)?v.items:[]).map(l=>l.cant+' '+l.nombre).join(', '))}<span class="sub">${esc(dshort(v.fecha))} ${esc(v.hora||'')}</span></span><b>${money(v.total)}</b></div>`).join(''):'<div class="empty">Sin ventas</div>'}</section>
   <section><h2>Dinero real en caja (cortes)</h2>${(()=>{
-    /* la caja se junta día con día: debe haber = inicio + ventas − gastos pagados con la caja, desde el inicio de caja */
-    const D0=(pf&&pf.inicio_fecha)||[...VS.map(x=>x.fecha),...GS.map(x=>x.fecha)].sort()[0]||'0000-00-00',M0=+(pf&&pf.inicio_monto)||0;
-    const espHasta=k=>M0+sum(VS.filter(x=>{const f=x.fiado?x.pagado_dia:x.fecha;return f&&f>=D0&&f<=k}),x=>+x.total)-sum(GS.filter(x=>x.fecha>=D0&&x.fecha<=k),x=>+x.monto);
-    const todos=cs.filter(c=>c.guardado&&+c.contado>0&&c.fecha>=D0).map(c=>{const esp=espHasta(c.fecha);return{f:c.fecha,cont:+c.contado,esp,dif:+c.contado-esp}}).sort((a,b)=>a.f<b.f?1:-1);
+    /* cada día arranca con su inicio: lo que marcó al abrir caja (fondo) o su corte guardado anterior */
+    const sig=k=>{const d=new Date(k+'T12:00:00');d.setDate(d.getDate()+1);return d.toISOString().slice(0,10)};
+    const prim=[...VS.map(x=>x.fecha),...GS.map(x=>x.fecha)].sort()[0]||'0000-00-00';
+    const gc=cs.filter(c=>c.guardado&&+c.contado>0).sort((a,b)=>a.fecha<b.fecha?-1:1);
+    const todos=gc.map((c,i)=>{const p=gc[i-1],ini=+c.fondo>0?+c.fondo:p?+p.contado:0,desde=+c.fondo>0?c.fecha:p?sig(p.fecha):prim,en=f=>f&&f>=desde&&f<=c.fecha;
+      const esp=ini+sum(VS.filter(x=>en(x.fiado?x.pagado_dia:x.fecha)),x=>+x.total)-sum(GS.filter(x=>en(x.fecha)),x=>+x.monto);
+      return{f:c.fecha,ini,cont:+c.contado,esp,dif:+c.contado-esp}}).reverse();
     const U=todos.find(x=>x.f<=b),K=todos.filter(x=>inR(x.f));
     const dt=d=>Math.abs(d)<0.01?'<b class="pos">Cuadra</b>':d>0?'<b class="pos">Sobra '+money(d)+'</b>':'<b class="neg">Falta '+money(-d)+'</b>';
     const debe=sum(VS.filter(x=>x.fiado&&!x.pagado_dia),x=>+x.total),dTxt=debe>0?`<p class="note">Le deben (fiado): <b>${money(debe)}</b></p>`:'';
-    return dTxt+(U?`<p class="note">Último corte guardado: ${esc(dshort(U.f))}. Caja contada desde el ${esc(dshort(D0))} (inicio ${money(M0)}).</p><div class="stats"><div class="stat hi"><span>Hay en caja (contado)</span><b>${money(U.cont)}</b></div><div class="stat"><span>Debía haber</span><b>${money(U.esp)}</b></div><div class="stat"><span>Diferencia</span><b>${dt(U.dif)}</b></div></div>`+K.slice(0,20).map(x=>`<div class="row"><span>${esc(dshort(x.f))}</span><span><b>${money(x.cont)}</b> · ${dt(x.dif)}</span></div>`).join(''):'<div class="empty">Sin cortes guardados</div>');})()}
+    return dTxt+(U?`<p class="note">Último corte guardado: ${esc(dshort(U.f))}. Inicio ${money(U.ini)} · debía haber = inicio + ventas cobradas − inversión − gastos del día.</p><div class="stats"><div class="stat hi"><span>Hay en caja (contado)</span><b>${money(U.cont)}</b></div><div class="stat"><span>Debía haber</span><b>${money(U.esp)}</b></div><div class="stat"><span>Diferencia</span><b>${dt(U.dif)}</b></div></div>`+K.slice(0,20).map(x=>`<div class="row"><span>${esc(dshort(x.f))}</span><span><b>${money(x.cont)}</b> · ${dt(x.dif)}</span></div>`).join(''):'<div class="empty">Sin cortes guardados</div>');})()}
     <h2 style="margin-top:14px">Sus productos (${prods.length})</h2>${prods.length?prods.map(p=>`<div class="row"><span>${esc(p.nombre)}</span><b>${money(p.precio)}</b></div>`).join(''):'<div class="empty">Aún no agrega productos</div>'}</section>
   </div>`);
 }
