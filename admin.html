@@ -159,7 +159,7 @@ async function verNegocio(uid){
   try{
     const[pf,vs,gs,cs]=await Promise.all([
       q(sb.from('perfiles').select('negocio,productos,activo,creado,acepto_aviso,aviso_version,inicio_fecha,inicio_monto').eq('user_id',uid).maybeSingle()),
-      todas('ventas','id,fecha,hora,total,pago,items,borrado,creado',uid,'id'),
+      todas('ventas','id,fecha,hora,total,pago,items,borrado,creado,fiado,pagado_dia',uid,'id'),
       todas('gastos','id,tipo,fecha,categoria,descripcion,monto,de_caja,borrado',uid,'id'),
       todas('cortes','fecha,fondo,contado,guardado,actualizado',uid,'fecha')]);
     A.det={uid,n,pf,vs,gs,cs};
@@ -198,11 +198,12 @@ function detalle(){
   <section><h2>Dinero real en caja (cortes)</h2>${(()=>{
     /* la caja se junta día con día: debe haber = inicio + ventas − gastos pagados con la caja, desde el inicio de caja */
     const D0=(pf&&pf.inicio_fecha)||[...VS.map(x=>x.fecha),...GS.map(x=>x.fecha)].sort()[0]||'0000-00-00',M0=+(pf&&pf.inicio_monto)||0;
-    const espHasta=k=>M0+sum(VS.filter(x=>x.fecha>=D0&&x.fecha<=k),x=>+x.total)-sum(GS.filter(x=>x.tipo==='gasto'&&x.de_caja&&x.fecha>=D0&&x.fecha<=k),x=>+x.monto);
+    const espHasta=k=>M0+sum(VS.filter(x=>{const f=x.fiado?x.pagado_dia:x.fecha;return f&&f>=D0&&f<=k}),x=>+x.total)-sum(GS.filter(x=>x.tipo==='gasto'&&x.de_caja&&x.fecha>=D0&&x.fecha<=k),x=>+x.monto);
     const todos=cs.filter(c=>c.guardado&&+c.contado>0&&c.fecha>=D0).map(c=>{const esp=espHasta(c.fecha);return{f:c.fecha,cont:+c.contado,esp,dif:+c.contado-esp}}).sort((a,b)=>a.f<b.f?1:-1);
     const U=todos.find(x=>x.f<=b),K=todos.filter(x=>inR(x.f));
     const dt=d=>Math.abs(d)<0.01?'<b class="pos">Cuadra</b>':d>0?'<b class="pos">Sobra '+money(d)+'</b>':'<b class="neg">Falta '+money(-d)+'</b>';
-    return U?`<p class="note">Último corte guardado: ${esc(dshort(U.f))}. Caja contada desde el ${esc(dshort(D0))} (inicio ${money(M0)}).</p><div class="stats"><div class="stat hi"><span>Hay en caja (contado)</span><b>${money(U.cont)}</b></div><div class="stat"><span>Debía haber</span><b>${money(U.esp)}</b></div><div class="stat"><span>Diferencia</span><b>${dt(U.dif)}</b></div></div>`+K.slice(0,20).map(x=>`<div class="row"><span>${esc(dshort(x.f))}</span><span><b>${money(x.cont)}</b> · ${dt(x.dif)}</span></div>`).join(''):'<div class="empty">Sin cortes guardados</div>';})()}
+    const debe=sum(VS.filter(x=>x.fiado&&!x.pagado_dia),x=>+x.total),dTxt=debe>0?`<p class="note">Le deben (fiado): <b>${money(debe)}</b></p>`:'';
+    return dTxt+(U?`<p class="note">Último corte guardado: ${esc(dshort(U.f))}. Caja contada desde el ${esc(dshort(D0))} (inicio ${money(M0)}).</p><div class="stats"><div class="stat hi"><span>Hay en caja (contado)</span><b>${money(U.cont)}</b></div><div class="stat"><span>Debía haber</span><b>${money(U.esp)}</b></div><div class="stat"><span>Diferencia</span><b>${dt(U.dif)}</b></div></div>`+K.slice(0,20).map(x=>`<div class="row"><span>${esc(dshort(x.f))}</span><span><b>${money(x.cont)}</b> · ${dt(x.dif)}</span></div>`).join(''):'<div class="empty">Sin cortes guardados</div>');})()}
     <h2 style="margin-top:14px">Sus productos (${prods.length})</h2>${prods.length?prods.map(p=>`<div class="row"><span>${esc(p.nombre)}</span><b>${money(p.precio)}</b></div>`).join(''):'<div class="empty">Aún no agrega productos</div>'}</section>
   </div>`);
 }
