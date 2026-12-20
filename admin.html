@@ -198,7 +198,7 @@ function detalle(){
   <section><h2>Dinero real en caja (cortes)</h2>${(()=>{
     /* la caja se junta día con día: debe haber = inicio + ventas − gastos pagados con la caja, desde el inicio de caja */
     const D0=(pf&&pf.inicio_fecha)||[...VS.map(x=>x.fecha),...GS.map(x=>x.fecha)].sort()[0]||'0000-00-00',M0=+(pf&&pf.inicio_monto)||0;
-    const espHasta=k=>M0+sum(VS.filter(x=>{const f=x.fiado?x.pagado_dia:x.fecha;return f&&f>=D0&&f<=k}),x=>+x.total)-sum(GS.filter(x=>x.tipo==='gasto'&&x.de_caja&&x.fecha>=D0&&x.fecha<=k),x=>+x.monto);
+    const espHasta=k=>M0+sum(VS.filter(x=>{const f=x.fiado?x.pagado_dia:x.fecha;return f&&f>=D0&&f<=k}),x=>+x.total)-sum(GS.filter(x=>x.fecha>=D0&&x.fecha<=k),x=>+x.monto);
     const todos=cs.filter(c=>c.guardado&&+c.contado>0&&c.fecha>=D0).map(c=>{const esp=espHasta(c.fecha);return{f:c.fecha,cont:+c.contado,esp,dif:+c.contado-esp}}).sort((a,b)=>a.f<b.f?1:-1);
     const U=todos.find(x=>x.f<=b),K=todos.filter(x=>inR(x.f));
     const dt=d=>Math.abs(d)<0.01?'<b class="pos">Cuadra</b>':d>0?'<b class="pos">Sobra '+money(d)+'</b>':'<b class="neg">Falta '+money(-d)+'</b>';

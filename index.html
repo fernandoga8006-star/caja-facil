@@ -257,7 +257,7 @@ body.out nav,body.out main,body.out header{display:none}
   <label for="hc">Si se te olvida abrir caja, lo vendido antes de esta hora cuenta para el día anterior</label><select id="hc"></select>
   <p class="note">Ejemplo: si cierras a las 3 am, elige 8 am. Lo mejor es tocar “Abrir caja” y “Cerrar caja” cada día.</p>
   <h3 style="margin-top:14px">Inicio de caja</h3>
-  <p class="note" style="margin-top:0">La caja se va juntando día con día. Debe haber = dinero de inicio + ventas − gastos pagados con dinero de la caja, desde este día. La inversión no sale de la caja.</p>
+  <p class="note" style="margin-top:0">La caja se va juntando día con día. Debe haber en caja = dinero de inicio + ventas cobradas − inversión − gastos, desde este día (es tu utilidad).</p>
   <label for="iniD">Desde qué día cuento la caja</label><input id="iniD" class="dpick" type="date">
   <label for="iniM">Con cuánto dinero empezó la caja ese día</label><input id="iniM" type="number" inputmode="decimal" min="0" placeholder="0">
 </section>
@@ -273,7 +273,7 @@ body.out nav,body.out main,body.out header{display:none}
   <p style="margin:0">Entraste como <b id="uEm"></b></p>
   <p class="note">Tus datos se guardan en la nube. Si cambias de celular, entra con el mismo correo y aparece todo.</p>
   <div class="tools"><button id="uSync">Actualizar ahora</button><button id="uOut">Cerrar sesión</button></div>
-  <p class="note" style="text-align:center">Versión 17</p>
+  <p class="note" style="text-align:center">Versión 18</p>
 </section>
 <section>
   <h2>Instalar en tu celular</h2>
@@ -306,7 +306,8 @@ body.out nav,body.out main,body.out header{display:none}
   <p class="note" style="margin-top:0" id="cIniTxt"></p>
   <div class="row"><span>Inicio de caja</span><b id="cFon">$0</b></div>
   <div class="row"><span>+ Ventas cobradas (fiado: cuando te pagan)</span><b id="cVen2">$0</b></div>
-  <div class="row"><span>− Gastos pagados con dinero de la caja</span><b id="cGas">$0</b></div>
+  <div class="row"><span>− Inversión</span><b id="cInvA">$0</b></div>
+  <div class="row"><span>− Gastos</span><b id="cGas">$0</b></div>
   <div class="row"><span>= Debe haber en caja</span><b id="cEsp">$0</b></div>
   <div class="row"><span>Hay en caja (lo que contaste)</span><b id="cCont">$0</b></div>
   <div class="change" id="cDif"><span id="cDifL">Cuadra</span><b id="cDifV">$0</b></div>
@@ -342,7 +343,7 @@ body.out nav,body.out main,body.out header{display:none}
   <p class="note" style="margin-top:0" id="kTxt">Lo que vale es lo que hay físicamente en la caja, según tu último corte guardado.</p>
   <div class="enCaja" style="margin-top:8px"><span>Hay en caja (contado)</span><b id="kCaja">$0</b></div>
   <div class="edo" style="margin-top:6px">
-    <div class="row"><span>Debía haber según el sistema</span><b id="kEsp">$0</b></div>
+    <div class="row"><span>Debía haber (utilidad)</span><b id="kEsp">$0</b></div>
     <div class="row"><span>Diferencia</span><b id="kDif">$0</b></div>
     <div class="row"><span>Te deben (fiado)</span><b id="kDebe">$0</b></div>
   </div>
@@ -725,19 +726,19 @@ function drawCorte(){
   drawCorteCalc();
 }
 /* La caja se junta día con día desde el inicio de caja.
-   Debe haber al cierre del día k = inicio + ventas (inicio..k) − gastos pagados con la caja (inicio..k). La inversión no sale de la caja. */
+   Debe haber al cierre del día k = inicio + ventas cobradas − inversión − gastos (inicio..k), o sea la utilidad. */
 const iniD=()=>{const i=st.inicio;if(i&&i.d)return i.d;const all=[...st.sales.map(dayOf),...st.gastos.map(g=>g.d)].sort();return all[0]||today()};
 const iniM=()=>{const m=Number(st.inicio&&st.inicio.m);return m>0?m:0};
 function cajaHasta(k){
   const D=iniD(),en=d=>d>=D&&d<=k,ini=k>=D?iniM():0;
-  const ven=sum(st.sales.filter(v=>v.fi?(v.pd&&en(v.pd)):en(dayOf(v))),v=>v.t),gas=sum(st.gastos.filter(g=>g.tipo==='gasto'&&g.caja&&en(g.d)),g=>g.monto);
-  return{D,ini,ven,gas,esp:ini+ven-gas};
+  const ven=sum(st.sales.filter(v=>v.fi?(v.pd&&en(v.pd)):en(dayOf(v))),v=>v.t),gas=sum(st.gastos.filter(g=>g.tipo==='gasto'&&en(g.d)),g=>g.monto),inv=sum(st.gastos.filter(g=>g.tipo==='inv'&&en(g.d)),g=>g.monto);
+  return{D,ini,ven,gas,inv,esp:ini+ven-inv-gas};
 }
 function corteOf(k){
   const c=st.cortes[k]||{c:{},f:0},cont=cTotal(c),ven=sum(salesOn(k),v=>v.t),cj=cajaHasta(k);
   const gasT=sum(gastosOn(k),g=>g.monto),invD=sum(st.gastos.filter(g=>g.tipo==='inv'&&g.d===k),g=>g.monto);
   const debe=sum(st.sales.filter(v=>v.fi&&dayOf(v)<=k&&!(v.pd&&v.pd<=k)),v=>v.t);
-  return{c,cont,ven,gasT,invD,uti:ven-invD-gasT,D:cj.D,ini:cj.ini,venA:cj.ven,gas:cj.gas,esp:cj.esp,dif:cont-cj.esp,debe};
+  return{c,cont,ven,gasT,invD,uti:ven-invD-gasT,D:cj.D,ini:cj.ini,venA:cj.ven,gas:cj.gas,invA:cj.inv,esp:cj.esp,dif:cont-cj.esp,debe};
 }
 /* corte guardado anterior (para saber cuánto cambió la diferencia en ese día) */
 function corteAnt(k){const D=iniD();return Object.keys(st.cortes).filter(x=>x<k&&x>=D&&guardado(st.cortes[x])).sort().pop()||null}
@@ -751,7 +752,7 @@ function drawCorteCalc(){
   $('cCaja').textContent=money(r.cont);
   $('cVen').textContent=money(r.ven);$('cInv').textContent=neg(r.invD);$('cGasT').textContent=neg(r.gasT);ponUti('cUtiB',$('cUti'),r.uti);
   $('cIniTxt').textContent=sel<r.D?'Este día es antes de tu inicio de caja ('+dshort(r.D)+'). Puedes cambiar el inicio en Productos.':'Todo lo juntado desde el '+dshort(r.D)+' (tu inicio de caja) hasta el cierre de este día.';
-  $('cFon').textContent=money(r.ini);$('cVen2').textContent=money(r.venA);$('cGas').textContent=money(r.gas);$('cEsp').textContent=money(r.esp);$('cCont').textContent=r.cont>0?money(r.cont):'Sin contar';
+  $('cFon').textContent=money(r.ini);$('cVen2').textContent=money(r.venA);$('cInvA').textContent=neg(r.invA);$('cGas').textContent=neg(r.gas);$('cEsp').textContent=money(r.esp);$('cCont').textContent=r.cont>0?money(r.cont):'Sin contar';
   const dl=$('cDelta'),dt=guardado(r.c)?deltaTxt(sel,r):'';dl.hidden=!dt;dl.textContent=dt;
   $('cDebe').hidden=!(r.debe>0);$('cDebe').textContent=r.debe>0?'Fiado sin cobrar al cierre de este día: '+money(r.debe)+'. No está en la caja, por eso no cuenta como faltante.':'';
   const el=$('cDif');
@@ -795,7 +796,7 @@ $('cClr').addEventListener('click',()=>confirmBox('¿Limpiar el conteo?','Se bor
 $('cCopy').addEventListener('click',()=>{
   const r=corteOf(sel);
   copy(['Corte de caja · '+(st.negocio?st.negocio+' · ':'')+dname(sel),...DEN.filter(d=>r.c.c[d.k]).map(d=>d.t+' '+d.n+' × '+r.c.c[d.k]+' = '+money(r.c.c[d.k]*d.v)),
-    'Ventas: '+money(r.ven)+(r.invD?' − inversión: '+money(r.invD):'')+' − gastos: '+money(r.gasT)+' = utilidad: '+money(r.uti),'Efectivo contado: '+money(r.cont),'Caja desde el '+dshort(r.D)+': inicio '+money(r.ini)+' + ventas cobradas '+money(r.venA)+' − gastos de la caja '+money(r.gas)+' = debe haber '+money(r.esp),
+    'Ventas: '+money(r.ven)+(r.invD?' − inversión: '+money(r.invD):'')+' − gastos: '+money(r.gasT)+' = utilidad: '+money(r.uti),'Efectivo contado: '+money(r.cont),'Caja desde el '+dshort(r.D)+': inicio '+money(r.ini)+' + ventas cobradas '+money(r.venA)+' − inversión '+money(r.invA)+' − gastos '+money(r.gas)+' = debe haber '+money(r.esp),
     !(r.cont>0)?'Sin corte':Math.abs(r.dif)<0.01?'Cuadra exacto':(r.dif>0?'Sobra: ':'Falta: ')+money(Math.abs(r.dif))].join('\n'),'Corte copiado');
 });
 
@@ -841,7 +842,7 @@ function drawTab(){
   $('tTic').textContent=money(S.length?ven/S.length:0);$('tNum').textContent=S.length;
   $('tSub').textContent=(a!==b?'Del '+dshort(a)+' al '+dshort(b)+'. ':'')+'Utilidad = ventas − inversión − gastos.';
   const D0=iniD(),ult=Object.keys(st.cortes).filter(k=>k<=b&&k>=D0&&guardado(st.cortes[k])).sort().pop(),U=ult?corteOf(ult):null;
-  $('kTxt').textContent=ult?'Tu último corte guardado: '+dname(ult)+'. Debía haber = inicio de caja ('+dshort(D0)+', '+money(U.ini)+') + ventas cobradas '+money(U.venA)+' − gastos pagados con la caja '+money(U.gas)+'. La inversión no sale de la caja.':'Lo que vale es lo que hay físicamente en la caja, según tu último corte guardado.';
+  $('kTxt').textContent=ult?'Tu último corte guardado: '+dname(ult)+'. Debía haber = inicio de caja ('+dshort(D0)+', '+money(U.ini)+') + ventas cobradas '+money(U.venA)+' − inversión '+money(U.invA)+' − gastos '+money(U.gas)+'.':'Lo que vale es lo que hay físicamente en la caja, según tu último corte guardado.';
   $('kDebe').textContent=money(sum(fPend(),v=>v.t));
   $('kCaja').textContent=U?money(U.cont):'Sin corte';$('kEsp').textContent=U?money(U.esp):'—';
   const kD=$('kDif');kD.className=!U?'':Math.abs(U.dif)<0.01||U.dif>0?'pos':'neg';kD.textContent=!U?'—':Math.abs(U.dif)<0.01?'Cuadra ✓':U.dif>0?'Sobra '+money(U.dif):'Falta '+money(-U.dif);
