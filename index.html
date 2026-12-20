@@ -273,6 +273,7 @@ body.out nav,body.out main,body.out header{display:none}
   <p style="margin:0">Entraste como <b id="uEm"></b></p>
   <p class="note">Tus datos se guardan en la nube. Si cambias de celular, entra con el mismo correo y aparece todo.</p>
   <div class="tools"><button id="uSync">Actualizar ahora</button><button id="uOut">Cerrar sesión</button></div>
+  <p class="note" style="text-align:center">Versión 16</p>
 </section>
 <section>
   <h2>Instalar en tu celular</h2>
@@ -1111,7 +1112,17 @@ let instEv=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;$('instBtn').hidden=false});
 $('instBtn').addEventListener('click',async()=>{if(!instEv)return;instEv.prompt();try{await instEv.userChoice}catch(e){}instEv=null;$('instBtn').hidden=true});
 addEventListener('appinstalled',()=>{$('instBtn').hidden=true;toast('App instalada ✓')});
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol==='https:'){
+  /* busca versión nueva al abrir y al volver a la app; si llega, recarga sola (sin perder un pedido a medias) */
+  const tieneSW=!!navigator.serviceWorker.controller;let recargar=false;
+  const intenta=()=>{if(recargar&&!Object.values(q).some(n=>n>0)&&!document.querySelector('dialog[open]'))location.reload()};
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!tieneSW)return;recargar=true;intenta()});
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{
+    const rev=()=>reg.update().catch(()=>{});
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){rev();intenta()}});
+    setInterval(rev,30*60e3);
+  }).catch(()=>{});
+}
 
 /* arranque */
 setTimeout(()=>{const sp=$('splash');sp.classList.add('fuera');setTimeout(()=>sp.remove(),500)},1400);
