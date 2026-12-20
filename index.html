@@ -189,7 +189,7 @@ body.out nav,body.out main,body.out header{display:none}
 <section>
   <h2>Ventas del día</h2>
   <div class="dayrow"><label for="dV">Día</label><input class="dpick" id="dV" type="date"><button class="hoy">Hoy</button></div>
-  <div class="stats"><div class="stat"><span>Ventas del día</span><b id="vTot">$0</b></div><div class="stat"><span>Ventas</span><b id="vN">0</b></div></div>
+  <div class="stats"><div class="stat"><span>Ventas del día</span><b id="vTot">$0</b></div><div class="stat"><span>Ventas</span><b id="vN">0</b></div><div class="stat"><span>Cambio que diste</span><b id="vCam">$0</b></div></div>
   <p class="note" id="vFia" hidden></p>
   <div id="vItems"></div>
   <h3>Detalle</h3>
@@ -273,7 +273,7 @@ body.out nav,body.out main,body.out header{display:none}
   <p style="margin:0">Entraste como <b id="uEm"></b></p>
   <p class="note">Tus datos se guardan en la nube. Si cambias de celular, entra con el mismo correo y aparece todo.</p>
   <div class="tools"><button id="uSync">Actualizar ahora</button><button id="uOut">Cerrar sesión</button></div>
-  <p class="note" style="text-align:center">Versión 16</p>
+  <p class="note" style="text-align:center">Versión 17</p>
 </section>
 <section>
   <h2>Instalar en tu celular</h2>
@@ -348,6 +348,16 @@ body.out nav,body.out main,body.out header{display:none}
   </div>
   <p class="msg" id="kSin" style="margin-top:8px" hidden></p>
   <div id="kDias" style="margin-top:6px"></div>
+</section>
+<section>
+  <h2>Cambio: con qué te pagan</h2>
+  <p class="note" style="margin-top:0" id="mTxt"></p>
+  <div class="stats"><div class="stat"><span>Cambio que diste</span><b id="mTot">$0</b></div><div class="stat"><span>Promedio por día</span><b id="mProm">$0</b></div><div class="stat"><span>Día con más cambio</span><b id="mMax">$0</b></div><div class="stat"><span>Mayor cambio en una venta</span><b id="mUno">$0</b></div></div>
+  <h3>Con qué pagan</h3>
+  <div id="mCon"></div>
+  <h3>Cambio que se ocupa al día</h3>
+  <p class="note" style="margin-top:0">Billetes y monedas que diste de cambio. Úsalo para saber con cuánto cambio empezar.</p>
+  <div id="mDen"></div>
 </section>
 <section>
   <h2>Desde el inicio</h2>
@@ -593,7 +603,7 @@ function prodTotals(sales){
 }
 function drawVentasDia(){
   const all=salesOn(sel),pt=prodTotals(all);
-  $('vTot').textContent=money(sum(all,v=>v.t));$('vN').textContent=all.length;
+  $('vTot').textContent=money(sum(all,v=>v.t));$('vN').textContent=all.length;$('vCam').textContent=money(sum(all.filter(conPago),v=>v.paid-v.t));
   const fp=all.filter(v=>v.fi&&!v.pg);$('vFia').hidden=!fp.length;$('vFia').textContent=fp.length?'De estas ventas, '+money(sum(fp,v=>v.t))+' son fiado sin cobrar ('+fp.length+').':'';
   const rows=[...st.list.filter(id=>!pt[id]).map(id=>[id,{n:0,t:0,name:nm(id)}]),...Object.entries(pt)];
   rows.sort((a,b)=>st.list.indexOf(a[0])-st.list.indexOf(b[0]));
@@ -789,6 +799,27 @@ $('cCopy').addEventListener('click',()=>{
     !(r.cont>0)?'Sin corte':Math.abs(r.dif)<0.01?'Cuadra exacto':(r.dif>0?'Sobra: ':'Falta: ')+money(Math.abs(r.dif))].join('\n'),'Corte copiado');
 });
 
+/* ---------- estadística de cambio ---------- */
+const DCAM=[1000,500,200,100,50,20,10,5,2,1,0.5];
+function piezasCambio(m){const r={};let x=Math.round(m*100);DCAM.forEach(d=>{const c=Math.round(d*100),n=Math.floor(x/c);if(n){r[d]=n;x-=n*c}});return r}
+const conPago=v=>!v.fi&&v.paid>0&&v.paid>=v.t-0.001;
+function drawCambio(S){
+  const P=S.filter(conPago),sinP=S.filter(v=>!v.fi&&!(v.paid>0)).length;
+  const porDia={};P.forEach(v=>{const k=dayOf(v),c=Math.round((v.paid-v.t)*100)/100,o=porDia[k]=porDia[k]||{c:0,p:{}};o.c+=c;const pz=piezasCambio(c);Object.keys(pz).forEach(d=>o.p[d]=(o.p[d]||0)+pz[d])});
+  const dias=Object.keys(porDia),tot=sum(dias,k=>porDia[k].c),mx=dias.sort((a,b)=>porDia[b].c-porDia[a].c)[0];
+  $('mTxt').textContent=P.length?'Con base en '+P.length+' venta'+(P.length>1?'s':'')+' donde anotaste con cuánto pagaron'+(sinP?' ('+sinP+' sin anotar no cuentan)':'')+'. Entre más anotes “¿Con cuánto pagó?”, más exacto.':'Todavía no hay ventas con “¿Con cuánto pagó?” anotado en este periodo. Anótalo al cobrar y aquí verás cuánto cambio ocupas.';
+  $('mTot').textContent=money(tot);$('mProm').textContent=money(dias.length?tot/dias.length:0);
+  $('mMax').textContent=mx?money(porDia[mx].c):'$0';$('mMax').title=mx?dname(mx):'';
+  $('mUno').textContent=money(P.length?Math.max(...P.map(v=>v.paid-v.t)):0);
+  const g={},lab=v=>Math.abs(v.paid-v.t)<0.01?'Exacto':[20,50,100,200,500,1000].includes(v.paid)?'Billete de $'+v.paid:'Otra cantidad';
+  P.forEach(v=>{const l=lab(v);g[l]=(g[l]||0)+1});
+  const orden=['Exacto','Billete de $20','Billete de $50','Billete de $100','Billete de $200','Billete de $500','Billete de $1000','Otra cantidad'],gm=Math.max(1,...Object.values(g));
+  $('mCon').innerHTML=orden.filter(l=>g[l]).map(l=>`<div class="bar"><span>${l}</span><b>${g[l]} · ${Math.round(g[l]/P.length*100)}%</b><i style="width:${g[l]/gm*100}%"></i></div>`).join('')||'<div class="empty">Sin datos</div>';
+  const den=DCAM.filter(d=>dias.some(k=>porDia[k].p[d]));
+  $('mDen').innerHTML=den.length?`<div class="row"><span><b>De</b></span><span><b>Promedio por día · el día que más</b></span></div>`+den.map(d=>{const ns=dias.map(k=>porDia[k].p[d]||0),pr=sum(ns,n=>n)/dias.length,mxn=Math.max(...ns);
+    return `<div class="row"><span>${d<1?'50¢':'$'+d}</span><span><b>${pr<10?pr.toFixed(1).replace('.0',''):Math.round(pr)}</b> piezas · <b>${mxn}</b> (${money(mxn*d)})</span></div>`}).join('')+`<p class="note">Cuenta el cambio dado con la menor cantidad de piezas. ${dias.length} día${dias.length>1?'s':''} con datos.</p>`:'<div class="empty">Sin datos</div>';
+}
+
 /* ---------- tablero ---------- */
 let per='hoy';
 function range(){
@@ -819,6 +850,7 @@ function drawTab(){
   const con=Object.keys(st.cortes).filter(k=>inR(k)&&k>=D0&&guardado(st.cortes[k])).sort().reverse();
   $('kDias').innerHTML=con.map(k=>{const r=corteOf(k),[t,cl]=difTxt(r);return `<div class="row"><span>${esc(dshort(k))}</span><span><b>${money(r.cont)}</b> · <b class="${cl}">${t}</b></span></div>`}).join('');
   const aV=sum(st.sales,v=>v.t),aI=sum(st.gastos.filter(g=>g.tipo==='inv'),g=>g.monto),aG=sum(st.gastos.filter(g=>g.tipo==='gasto'),g=>g.monto);
+  drawCambio(S);
   $('aVen').textContent=money(aV);$('aInv').textContent=neg(aI);$('aGas').textContent=neg(aG);ponUti('aUtiB',$('aUti'),aV-aI-aG);
   const days={},dd=k=>days[k]=days[k]||{v:0,g:0,i:0};S.forEach(v=>dd(dayOf(v)).v+=v.t);G.forEach(g=>dd(g.d).g+=g.monto);I.forEach(g=>dd(g.d).i+=g.monto);
   const dk=Object.keys(days).sort().reverse(),mx=Math.max(1,...dk.map(k=>Math.max(days[k].v,days[k].g+days[k].i)));
