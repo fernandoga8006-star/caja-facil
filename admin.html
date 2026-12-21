@@ -45,6 +45,10 @@ textarea{font-size:14px;min-height:80px}
 .mini{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;text-align:center;background:var(--cin);border-radius:10px;padding:6px}
 .mini span{display:block;font-size:12px;color:var(--soft)}.mini b{font-size:16px}
 .tools{display:flex;flex-wrap:wrap;gap:8px}.tools>*{flex:1 1 120px}
+.chat{display:flex;flex-direction:column;gap:8px;max-height:50vh;overflow:auto;padding:4px 2px;margin-bottom:10px}
+.bur{max-width:85%;padding:8px 12px;border-radius:14px;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhere}
+.bur small{display:block;font-size:12px;opacity:.75;margin-top:2px}
+.bur.yo{align-self:flex-end;background:var(--red);color:#fff}.bur.el{align-self:flex-start;background:var(--cin)}
 .seg{display:flex;gap:4px;background:var(--cin);padding:4px;border-radius:14px;flex-wrap:wrap}
 .seg button{background:none;min-height:40px;font-size:15px;flex:1 1 auto}
 .seg button.on{background:var(--card);color:var(--red2);box-shadow:0 1px 3px rgba(0,0,0,.15)}
@@ -113,8 +117,9 @@ async function iniciar(){
   setInterval(async()=>{if(document.visibilityState==='visible'&&!A.det){try{await cargar();ruta()}catch(e){}}},60000);
 }
 async function cargar(){
-  const[l,b]=await Promise.all([rpc('admin_negocios',{p_hoy:today()}),q(sb.from('bitacora').select('*').order('creado',{ascending:false}).limit(40))]);
-  A.list=l||[];A.bit=b||[];
+  const[l,b,m]=await Promise.all([rpc('admin_negocios',{p_hoy:today()}),q(sb.from('bitacora').select('*').order('creado',{ascending:false}).limit(40)),
+    q(sb.from('mensajes').select('id,user_id,de,texto,creado,leido').order('creado',{ascending:false}).limit(500))]);
+  A.list=l||[];A.bit=b||[];A.msg=m||[];
 }
 function ruta(){const m=location.hash.match(/^#n=([0-9a-f-]{36})$/);if(m)verNegocio(m[1]);else{A.det=null;lista()}}
 
@@ -133,6 +138,9 @@ function lista(){
     <div class="stat"><span>Nuevos (7 días)</span><b>${L.filter(n=>new Date(n.alta)>=sem).length}</b></div>
     <div class="stat"><span>Ventas de clientes hoy</span><b>${money(sum(L,n=>+n.ventas_hoy))}</b></div>
     <div class="stat"><span>Ventas de clientes este mes</span><b>${money(sum(L,n=>+n.ventas_mes))}</b></div></div>
+  ${(()=>{const conv={};(A.msg||[]).forEach(x=>{const c=conv[x.user_id]=conv[x.user_id]||{uid:x.user_id,ult:x,sin:0};if(x.de==='cliente'&&!x.leido)c.sin++});
+    const cs=Object.values(conv).sort((a,b)=>(b.sin>0)-(a.sin>0)||(a.ult.creado<b.ult.creado?1:-1));const tot=sum(cs,c=>c.sin);
+    return `<section><h2>💬 Mensajes de soporte${tot?` <span class="pill y">${tot} sin leer</span>`:''}</h2>${cs.length?cs.slice(0,15).map(c=>`<div class="row"><span><b>${esc(nb(c.uid))}</b>${c.sin?` <span class="pill y">${c.sin}</span>`:''}<span class="sub">${c.ult.de==='soporte'?'Tú: ':''}${esc(c.ult.texto.slice(0,90))}${c.ult.texto.length>90?'…':''} · ${hace(c.ult.creado)}</span></span><a class="btn pri" href="#n=${esc(c.uid)}">Abrir</a></div>`).join(''):'<div class="empty">Aún no hay mensajes. Tus clientes te escriben desde 💬 Ayuda en su app.</div>'}</section>`})()}
   <section><h2>Invitar a un negocio</h2><p class="note" style="margin-top:0">Mándale este mensaje. Él crea su cuenta solo y aparece aquí al momento.</p>
     <div class="tools" style="margin-top:8px"><a class="btn wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(invitacion())}">Mandar por WhatsApp</a><button data-a="copiarInv">Copiar mensaje</button><button data-a="copiarLink">Copiar link de la app</button></div></section>
   <section><div class="top" style="align-items:center;flex-wrap:wrap"><h2 style="margin:0">Clientes (${V.length})</h2><input id="busca" placeholder="Buscar por nombre o correo" value="${esc(A.busca)}" style="max-width:320px"></div>
@@ -162,14 +170,27 @@ async function verNegocio(uid){
       todas('ventas','id,fecha,hora,total,pago,items,borrado,creado,fiado,pagado_dia',uid,'id'),
       todas('gastos','id,tipo,fecha,categoria,descripcion,monto,de_caja,borrado',uid,'id'),
       todas('cortes','fecha,fondo,contado,guardado,actualizado',uid,'fecha')]);
+    const msgs=await q(sb.from('mensajes').select('id,de,texto,creado,leido').eq('user_id',uid).order('creado',{ascending:false}).limit(200));
+    const sinL=msgs.filter(x=>x.de==='cliente'&&!x.leido).map(x=>x.id);
+    if(sinL.length){await q(sb.from('mensajes').update({leido:new Date().toISOString()}).in('id',sinL));(A.msg||[]).forEach(x=>{if(sinL.includes(x.id))x.leido=1})}
     const sop=await q(sb.from('bitacora').select('id,accion,detalle,creado').eq('user_id',uid).like('accion','soporte:%').order('creado',{ascending:false}).limit(50));
-    A.det={uid,n,pf,vs,gs,cs,sop};
+    A.det={uid,n,pf,vs,gs,cs,sop,msgs:msgs.reverse()};
   }catch(e){app(`<section class="err">${esc(emsg(e))}</section>`);return}
   detalle();
 }
 function horaDe(v){const m=String(v.hora||'').match(/(\d{1,2}):(\d{2})\s*([ap])/i);if(m){let h=+m[1]%12;if(/p/i.test(m[3]))h+=12;return h}return null}
 const hLab=h=>{const a=h%12||12;return a+(h<12?' am':' pm')};
 document.addEventListener('change',e=>{const k=e.target.dataset&&e.target.dataset.fd;if(k&&e.target.value){A[k]=e.target.value;detalle()}});
+const PLANT=[
+ ['Inicio de caja','Hola, para poner tu inicio de caja:\n1) En Ventas, arriba, toca “Abrir caja”.\n2) Escribe con cuánto dinero empiezas (si ya hiciste un corte, la app pone lo que contaste).\n3) Toca “Abrir caja”.\nPara corregirlo después: Corte → elige el día → “¿Con cuánto dinero empezó la caja este día?”.\n— Soporte Caja Fácil'],
+ ['Abrir y cerrar caja','Hola. Al empezar a vender toca “Abrir caja” en Ventas: todo lo que vendas cuenta para ese día aunque pase de las 12. Al terminar ve a Corte, cuenta billetes y monedas y toca “Cerrar caja y guardar corte”.\n— Soporte Caja Fácil'],
+ ['Corte de caja','Hola. Para tu corte: ve a Corte, revisa el día, escribe cuántas piezas tienes de cada billete y moneda y toca “Guardar corte”. Te dice si cuadra, sobra o falta.\n— Soporte Caja Fácil'],
+ ['Fiado','Hola. Para fiar arma el pedido en Ventas y toca el botón amarillo “Fiado”, escribe el nombre de quien te debe. Cuando te pague: pestaña Fiado → su nombre → “Ya pagó”.\n— Soporte Caja Fácil'],
+ ['Instalar la app','Hola. Abre la app en Chrome, toca los 3 puntitos y elige “Agregar a pantalla principal” o “Instalar app”. Te aparece el ícono de la caja registradora.\n— Soporte Caja Fácil'],
+ ['Revisamos y corregimos','Hola. Revisamos tu cuenta y corregimos lo siguiente:\n- \nYa puedes verlo en tu app (ciérrala y ábrela si no lo ves).\n— Soporte Caja Fácil'],
+ ['Necesitamos que nos expliques','Hola. Revisando tu cuenta encontramos algo que solo tú nos puedes aclarar:\n- \n¿Nos ayudas a confirmarlo por aquí?\n— Soporte Caja Fácil'],
+];
+document.addEventListener('change',e=>{if(e.target.id==='plant'&&e.target.value!==''){$('rT').value=PLANT[+e.target.value][1];$('rT').focus()}});
 function descSop(x){
   const[,t,op]=String(x.accion).split(':'),a=(x.detalle&&x.detalle.antes)||{},d=(x.detalle&&x.detalle.despues)||{};
   if(t==='ventas'){const q='venta de '+money(d.total)+' del '+dshort(d.fecha);return op==='insert'?'Agregaste '+q:(!a.borrado&&d.borrado?'Quitaste ':'Cambiaste ')+q+(d.fiado&&!a.pagado_dia&&d.pagado_dia?' (fiado pagado)':'')}
@@ -227,6 +248,12 @@ function detalle(){
     const dt=d=>Math.abs(d)<0.01?'<b class="pos">Cuadra</b>':d>0?'<b class="pos">Sobra '+money(d)+'</b>':'<b class="neg">Falta '+money(-d)+'</b>';
     const debe=sum(VS.filter(x=>x.fiado&&!x.pagado_dia),x=>+x.total),dTxt=debe>0?`<p class="note">Le deben (fiado): <b>${money(debe)}</b></p>`:'';
     return dTxt+(U?`<p class="note">Último corte guardado: ${esc(dshort(U.f))}. Inicio ${money(U.ini)} · debía haber = inicio + ventas cobradas − inversión − gastos del día.</p><div class="stats"><div class="stat hi"><span>Hay en caja (contado)</span><b>${money(U.cont)}</b></div><div class="stat"><span>Debía haber</span><b>${money(U.esp)}</b></div><div class="stat"><span>Diferencia</span><b>${dt(U.dif)}</b></div></div>`+K.slice(0,20).map(x=>`<div class="row"><span>${esc(dshort(x.f))}</span><span><b>${money(x.cont)}</b> · ${dt(x.dif)}</span></div>`).join(''):'<div class="empty">Sin cortes guardados</div>');})()}
+    <h2 style="margin-top:14px">💬 Chat con el cliente</h2>
+    <div class="chat">${(D.msgs||[]).length?D.msgs.map(m=>`<div class="bur ${m.de==='soporte'?'yo':'el'}">${esc(m.texto)}<small>${m.de==='soporte'?'Soporte':'Cliente'} · ${hace(m.creado)}</small></div>`).join(''):'<div class="empty">Sin mensajes</div>'}</div>
+    <label for="plant" style="font-weight:700">Respuesta rápida</label>
+    <select id="plant" style="width:100%;margin:4px 0 8px"><option value="">— Elegir plantilla —</option>${PLANT.map((x,i)=>`<option value="${i}">${esc(x[0])}</option>`).join('')}</select>
+    <textarea id="rT" rows="4" maxlength="2000" placeholder="Escribe tu respuesta. Firma: Soporte Caja Fácil" style="width:100%;font:inherit;padding:10px;border-radius:12px;border:1px solid var(--line)"></textarea>
+    <div class="tools" style="margin-top:8px"><button class="pri" data-a="responder">Enviar respuesta</button></div>
     <h2 style="margin-top:14px">Cambios de soporte</h2>${(D.sop||[]).length?D.sop.map(x=>`<div class="row"><span>${esc(descSop(x))}<span class="sub">${hace(x.creado)}${x.detalle&&x.detalle.deshecho?' · deshecho':''}</span></span>${x.detalle&&x.detalle.deshecho?'':`<button data-undo="${x.id}">Deshacer</button>`}</div>`).join(''):'<div class="empty">No has hecho cambios en este negocio</div>'}
     <h2 style="margin-top:14px">Sus productos (${prods.length})</h2>${prods.length?prods.map(p=>`<div class="row"><span>${esc(p.nombre)}</span><b>${money(p.precio)}</b></div>`).join(''):'<div class="empty">Aún no agrega productos</div>'}</section>
   </div>`);
@@ -252,6 +279,7 @@ document.addEventListener('click',async e=>{
     if(d.ok){b.disabled=true;const act=d.v==='1';await rpc('admin_estado',{p_user:d.ok,p_activo:act,p_motivo:act?null:($('mot')?.value||null)});$('dlg').close();toast(act?'Negocio reactivado ✓':'Negocio suspendido');await cargar();if(A.det){A.det.pf&&(A.det.pf.activo=act);A.det.n=A.list.find(x=>x.user_id===A.det.uid);detalle()}else lista();return}
     switch(d.a){
       case 'cerrar':$('dlg').close();break;
+      case 'responder':{const t=($('rT').value||'').trim();if(!t||!A.det)return;b.disabled=true;await q(sb.from('mensajes').insert({user_id:A.det.uid,de:'soporte',texto:t.slice(0,2000)}));toast('Respuesta enviada ✓');verNegocio(A.det.uid);break}
       case 'recargar':await cargar();lista();toast('Actualizado ✓');break;
       case 'copiarInv':copy(invitacion(),'Mensaje copiado');break;
       case 'copiarLink':copy(APP_URL,'Link copiado');break;

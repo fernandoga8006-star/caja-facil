@@ -1,6 +1,6 @@
 // Caja Fácil: permite instalar la app y abrirla sin internet.
 // Siempre intenta la versión más nueva; si no hay señal, usa la última guardada.
-const C='caja-facil-app-v21';
+const C='caja-facil-app-v22';
 const BASE=['./','index.html','supabase.js','manifest.json','aviso.html','img/icono-192.png','img/icono-512.png','img/icono-64.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(BASE)).catch(()=>{}));self.skipWaiting()});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));

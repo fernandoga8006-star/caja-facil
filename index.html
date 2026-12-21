@@ -91,6 +91,15 @@ textarea{font-size:14px;font-weight:500;min-height:90px}
 .empty{color:var(--soft);text-align:center;padding:10px}
 .dayrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;margin-bottom:12px}
 .dayrow label{margin:0}.dayrow button{background:var(--cin)}
+.nb2{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--gold);color:#2b120e;font-style:normal;font-size:12px;line-height:20px;text-align:center}
+.chat{display:flex;flex-direction:column;gap:8px;max-height:55vh;overflow:auto;padding:4px 2px;margin-bottom:10px}
+.bur{max-width:85%;padding:8px 12px;border-radius:14px;font-size:16px;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhere}
+.bur small{display:block;font-size:12px;opacity:.75;margin-top:2px}
+.bur.yo{align-self:flex-end;background:var(--red);color:#fff;border-bottom-right-radius:4px}
+.bur.el{align-self:flex-start;background:var(--cin);border-bottom-left-radius:4px}
+.faq details{border-bottom:1px solid var(--line);padding:8px 0}
+.faq summary{font-weight:700;cursor:pointer;font-size:16px}
+.faq ol{margin:6px 0 0;padding-left:22px}
 .sopBar{position:sticky;top:0;z-index:20;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 14px;background:#1d4ed8;color:#fff;font-weight:700;font-size:15px}
 .sopBar button{background:#fff;color:#1d4ed8;min-height:36px;padding:0 14px}
 .seg{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:4px;background:var(--cin);padding:4px;border-radius:14px}
@@ -159,7 +168,7 @@ body.out nav,body.out main,body.out header{display:none}
 <body>
 <div id="splash" aria-hidden="true"><img src="img/icono-512.png" alt=""><b>Caja Fácil</b><span>Tu caja registradora</span></div>
 <div class="sopBar" id="sopBar" hidden><span>🛠 Modo soporte · <b id="sopNeg"></b></span><button id="sopSal">Salir</button></div>
-<header><div><div><h1 id="bizName">Caja Fácil</h1><small id="today"></small><span class="sync" id="sync">Conectando…</span></div><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><a class="hb" id="admBtn" href="admin.html" hidden>Panel</a><button class="hb" id="instBtn" hidden>Instalar</button></div></div></header>
+<header><div><div><h1 id="bizName">Caja Fácil</h1><small id="today"></small><span class="sync" id="sync">Conectando…</span></div><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><a class="hb" id="ayBtn" href="#soporte" style="position:relative">💬 Ayuda<i class="nb2" id="ayN" hidden></i></a><a class="hb" id="admBtn" href="admin.html" hidden>Panel</a><button class="hb" id="instBtn" hidden>Instalar</button></div></div></header>
 <nav id="nav">
   <a href="#ventas" data-pg="ventas"><svg viewBox="0 0 24 24"><path d="M3 7h18l-2 11H5z"/><path d="M8 7V5a4 4 0 0 1 8 0v2"/></svg>Ventas</a>
   <a href="#fiado" data-pg="fiado"><svg viewBox="0 0 24 24"><path d="M4 4h12l4 4v12H4z"/><path d="M8 10h8M8 14h8M8 18h5"/></svg>Fiado<i class="nb" id="fiaN" hidden></i></a>
@@ -272,7 +281,7 @@ body.out nav,body.out main,body.out header{display:none}
   <p style="margin:0">Entraste como <b id="uEm"></b></p>
   <p class="note">Tus datos se guardan en la nube. Si cambias de celular, entra con el mismo correo y aparece todo.</p>
   <div class="tools"><button id="uSync">Actualizar ahora</button><button id="uOut">Cerrar sesión</button></div>
-  <p class="note" style="text-align:center">Versión 21</p>
+  <p class="note" style="text-align:center">Versión 22</p>
 </section>
 <section>
   <h2>Instalar en tu celular</h2>
@@ -322,6 +331,26 @@ body.out nav,body.out main,body.out header{display:none}
   <h2>Resumen por día</h2>
   <p class="note" style="margin-top:0">Utilidad de cada día y si la caja cuadró en su corte (inicio del día + ventas cobradas − inversión − gastos). Toca un día para verlo.</p>
   <div id="cHist"></div>
+</section>
+</div>
+
+<div class="page" id="pg-soporte">
+<section>
+  <h2>Soporte Caja Fácil</h2>
+  <p class="note" style="margin-top:0" id="chNota">Escríbenos tu duda o el problema. Te contestamos aquí mismo.</p>
+  <div class="chat" id="chL"></div>
+  <label for="chT">Tu mensaje</label>
+  <textarea id="chT" rows="3" maxlength="2000" placeholder="Ej. ¿Cómo pongo mi inicio de caja?" style="width:100%;font:inherit;font-size:17px;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink)"></textarea>
+  <button class="save" style="width:100%;margin-top:10px" id="chS">Enviar</button>
+</section>
+<section class="faq">
+  <h2>Preguntas frecuentes</h2>
+  <details><summary>¿Cómo pongo mi inicio de caja?</summary><ol><li>En <b>Ventas</b>, arriba, toca <b>“Abrir caja”</b>.</li><li>Escribe con cuánto dinero empiezas. Si ya hiciste un corte, la app pone lo que contaste.</li><li>Toca <b>“Abrir caja”</b>. Para cambiarlo después: <b>Corte</b> → elige el día → “¿Con cuánto dinero empezó la caja este día?”.</li></ol></details>
+  <details><summary>¿Cómo abro y cierro la caja?</summary><ol><li>Al empezar a vender: <b>Ventas</b> → <b>“Abrir caja”</b>.</li><li>Todo lo que vendas cuenta para ese día aunque pase de las 12 de la noche.</li><li>Al terminar: <b>Corte</b> → cuenta billetes y monedas → <b>“Cerrar caja y guardar corte”</b>.</li></ol></details>
+  <details><summary>¿Cómo hago mi corte de caja?</summary><ol><li>Ve a <b>Corte</b> y revisa que el día sea el correcto.</li><li>Escribe cuántas piezas tienes de cada billete y moneda.</li><li>Toca <b>“Guardar corte”</b>. Te dice si <b>cuadra</b>, <b>sobra</b> o <b>falta</b>.</li></ol></details>
+  <details><summary>¿Cómo fío y cómo cobro un fiado?</summary><ol><li>Arma el pedido en <b>Ventas</b> y toca el botón amarillo <b>“Fiado”</b>.</li><li>Escribe el nombre o apodo de quien te debe.</li><li>Cuando te pague: pestaña <b>Fiado</b> → toca su nombre → <b>“Ya pagó”</b>.</li></ol></details>
+  <details><summary>¿Gasto o inversión?</summary><ol><li><b>Gasto</b>: lo que compras para trabajar cada día (fruta, vasos, gas).</li><li><b>Inversión</b>: lo que compras una vez para arrancar (ollas, mesa, permisos).</li><li>Los dos se restan de tu utilidad.</li></ol></details>
+  <details><summary>¿Cómo instalo la app en mi celular?</summary><ol><li>Abre la app en <b>Chrome</b>.</li><li>Toca los <b>3 puntitos</b> → <b>“Agregar a pantalla principal”</b> o <b>“Instalar app”</b>.</li><li>Aparece el ícono de la caja registradora en tu celular.</li></ol></details>
 </section>
 </div>
 
@@ -455,7 +484,7 @@ body.out nav,body.out main,body.out header{display:none}
 <script src="supabase.js"></script>
 <script>
 {
-const SB_URL='https://iocrtbxrjwwylyzyuueg.supabase.co',SB_KEY='sb_publishable_KxFu-gN6VmyCzdrfsH9ozQ_gpLqCcZh',AVISO_V='2026-12-19';
+const SB_URL='https://iocrtbxrjwwylyzyuueg.supabase.co',SB_KEY='sb_publishable_KxFu-gN6VmyCzdrfsH9ozQ_gpLqCcZh',AVISO_V='2026-12-21';
 const sb=window.supabase?window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}):null;
 let K='caja-facil-v1',KQ='caja-facil-cola',UID=null,EMAIL='';
 /* modo soporte: el administrador abre index.html?soporte=<id del negocio> desde su panel */
@@ -511,7 +540,7 @@ $('cfmYes').addEventListener('click',()=>{$('cfm').close();if(cfmFn)cfmFn()});
 async function copy(text,msg){try{await navigator.clipboard.writeText(text);toast(msg)}catch(e){toast('No se pudo copiar')}}
 
 /* ---------- navegación ---------- */
-const PAGES=['ventas','fiado','gastos','productos','corte','tablero'];
+const PAGES=['ventas','fiado','gastos','productos','corte','tablero','soporte'];
 function route(){
   const h=location.hash.slice(1);const pg=PAGES.includes(h)?h:'ventas';
   PAGES.forEach(p=>$('pg-'+p).classList.toggle('on',p===pg));
@@ -520,6 +549,7 @@ function route(){
   if(pg==='productos')drawProdForm();
   if(pg==='tablero')drawTab();
   if(pg==='fiado')drawFiado();
+  if(pg==='soporte'){drawChat();cargarChat()}
   window.scrollTo(0,0);
 }
 addEventListener('hashchange',route);
@@ -533,6 +563,35 @@ function drawHeader(){
   $('today').textContent=dname(today());
   document.title=st.negocio||'Caja Fácil';
 }
+
+/* ---------- chat de soporte ---------- */
+let MSG=[];
+const otroLado=()=>SOPON?'cliente':'soporte',miLado=()=>SOPON?'soporte':'cliente';
+async function cargarChat(){
+  if(!UID||!navigator.onLine)return;const uid=UID;
+  const{data,error}=await sb.from('mensajes').select('id,de,texto,creado,leido').eq('user_id',uid).order('creado',{ascending:false}).limit(300);
+  if(error||uid!==UID)return;MSG=data.reverse();pintaAyN();if($('pg-soporte').classList.contains('on'))drawChat();
+}
+function pintaAyN(){const n=MSG.filter(m=>m.de===otroLado()&&!m.leido).length;$('ayN').hidden=!n;$('ayN').textContent=n}
+function drawChat(){
+  $('chNota').textContent=SOPON?'Contestas como “Soporte Caja Fácil”. El cliente lo verá en su app, en 💬 Ayuda.':'Escríbenos tu duda o el problema. Te contestamos aquí mismo.';
+  const el=$('chL');
+  el.innerHTML=MSG.length?MSG.map(m=>`<div class="bur ${m.de===miLado()?'yo':'el'}">${m.de==='soporte'&&!SOPON?'<b>Soporte Caja Fácil</b>\n':''}${esc(m.texto)}<small>${esc(new Date(m.creado).toLocaleString('es-MX',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}))}</small></div>`).join('')
+    :'<div class="empty">Aún no hay mensajes. Escribe abajo y te contestamos.</div>';
+  el.scrollTop=el.scrollHeight;
+  const sin=MSG.filter(m=>m.de===otroLado()&&!m.leido).map(m=>m.id);
+  if(sin.length&&navigator.onLine){const now=new Date().toISOString();sb.from('mensajes').update({leido:now}).in('id',sin).then(({error})=>{if(!error){MSG.forEach(m=>{if(sin.includes(m.id))m.leido=now});pintaAyN()}})}
+}
+$('chS').addEventListener('click',async()=>{
+  const t=$('chT').value.trim();if(!t){$('chT').focus();return}
+  if(!navigator.onLine){toast('Sin internet: el mensaje se manda cuando tengas señal',1);return}
+  $('chS').disabled=true;
+  const{error}=await sb.from('mensajes').insert({user_id:UID,de:miLado(),texto:t.slice(0,2000)});
+  $('chS').disabled=false;
+  if(error){toast('No se pudo enviar. Intenta de nuevo.',1);return}
+  $('chT').value='';await cargarChat();drawChat();toast('Mensaje enviado ✓');
+});
+setInterval(()=>{if(UID&&document.visibilityState==='visible'&&$('pg-soporte').classList.contains('on'))cargarChat()},20000);
 
 /* ---------- ventas ---------- */
 const total=()=>st.list.reduce((s,id)=>s+(q[id]||0)*(st.prices[id]||0),0);
@@ -1064,7 +1123,7 @@ async function descargar(){
     cs.forEach(r=>{if(Object.keys(r.conteo||{}).length||Number(r.fondo)>0||r.guardado||r.abre)t.cortes[r.fecha]=deC(r)});
     aplicarCola(t);
     t.sales.sort((a,b)=>a.id-b.id);t.gastos.sort((a,b)=>a.id-b.id);
-    st=t;store();redibujar();ultimaBajada=Date.now();
+    st=t;store();redibujar();ultimaBajada=Date.now();cargarChat();
     if(pf)ponerSusp(pf.activo===false,pf.negocio);
     return true;
   }catch(e){console.warn(e);return false}
@@ -1167,7 +1226,7 @@ async function entrar(session,forzar){
   sb.rpc('es_admin').then(({data})=>{$('admBtn').hidden=data!==true},()=>{});
   await descargar();subir();
 }
-function salirLocal(){ME=null;UID=null;cola={};st=structuredClone(DEF);susp=false;$('admBtn').hidden=true;mostrar('auth');modoAuth('in')}
+function salirLocal(){ME=null;UID=null;MSG=[];$('ayN').hidden=true;cola={};st=structuredClone(DEF);susp=false;$('admBtn').hidden=true;mostrar('auth');modoAuth('in')}
 $('uOut').addEventListener('click',()=>{
   if(pend()){subir();toast('Espera: faltan '+pend()+' registros por subir a la nube',1);return}
   confirmBox('¿Cerrar sesión?','Tus datos quedan guardados en la nube. Para volver, entra con tu correo y contraseña.',async()=>{
