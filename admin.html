@@ -39,7 +39,7 @@ textarea{font-size:14px;min-height:80px}
 .card.off{opacity:.8;border-color:var(--red2)}
 .top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
 .top b{font-size:19px;line-height:1.15}
-.sub{display:block;color:var(--soft);font-size:14px;word-break:break-all}
+.sub{display:block;color:var(--soft);font-size:14px;overflow-wrap:anywhere}
 .pill{font-size:13px;font-weight:700;border-radius:20px;padding:2px 10px;background:light-dark(#ddf3e5,#183a26);color:var(--ok);white-space:nowrap}
 .pill.r{background:var(--red);color:#fff}.pill.y{background:var(--gold);color:#2b120e}
 .mini{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;text-align:center;background:var(--cin);border-radius:10px;padding:6px}
@@ -169,7 +169,7 @@ async function verNegocio(uid){
       q(sb.from('perfiles').select('negocio,productos,activo,creado,acepto_aviso,aviso_version,inicio_fecha,inicio_monto').eq('user_id',uid).maybeSingle()),
       todas('ventas','id,fecha,hora,total,pago,items,borrado,creado,fiado,pagado_dia',uid,'id'),
       todas('gastos','id,tipo,fecha,categoria,descripcion,monto,de_caja,borrado',uid,'id'),
-      todas('cortes','fecha,fondo,contado,guardado,actualizado',uid,'fecha')]);
+      todas('cortes','fecha,fondo,contado,guardado,actualizado,abre,cierra',uid,'fecha')]);
     const msgs=await q(sb.from('mensajes').select('id,de,texto,creado,leido').eq('user_id',uid).order('creado',{ascending:false}).limit(200));
     const sinL=msgs.filter(x=>x.de==='cliente'&&!x.leido).map(x=>x.id);
     if(sinL.length){await q(sb.from('mensajes').update({leido:new Date().toISOString()}).in('id',sinL));(A.msg||[]).forEach(x=>{if(sinL.includes(x.id))x.leido=1})}
@@ -191,6 +191,64 @@ const PLANT=[
  ['Necesitamos que nos expliques','Hola. Revisando tu cuenta encontramos algo que solo tú nos puedes aclarar:\n- \n¿Nos ayudas a confirmarlo por aquí?\n— Soporte Caja Fácil'],
 ];
 document.addEventListener('change',e=>{if(e.target.id==='plant'&&e.target.value!==''){$('rT').value=PLANT[+e.target.value][1];$('rT').focus()}});
+/* ===== revisión automática: solo detecta; corregir siempre es decisión del administrador ===== */
+const normN=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
+const cap=t=>t.charAt(0).toUpperCase()+t.slice(1);
+const FIRMA_AUTO='\n— Soporte Caja Fácil (revisión automática)';
+function hoyNeg(){const d=new Date();if(d.getHours()<8)d.setDate(d.getDate()-1);return dkey(d)}
+function revisar(D){
+  const R=[],prods=Array.isArray(D.pf&&D.pf.productos)?D.pf.productos:[];
+  const VS=D.vs.filter(v=>!v.borrado),GS=D.gs.filter(g=>!g.borrado),hoy=hoyNeg();
+  const atras=n=>{const d=kdate(hoy);d.setDate(d.getDate()-n);return dkey(d)};
+  /* productos */
+  prods.forEach((p,i)=>{
+    const nom=String(p.nombre||'').trim(),pr=+p.precio||0;
+    const m=nom.match(/^\$?\s*(\d+(?:\.\d+)?)\s*(?:pesos\s+)?(\D.*)$/i)||nom.match(/^(\D.*?)\s*\$\s*(\d+(?:\.\d+)?)$/);
+    if(m){const num=+(/^\D/.test(m[1])?m[2]:m[1]),resto=cap((/^\D/.test(m[1])?m[1]:m[2]).trim()),np=pr>0?pr:num;
+      R.push({alto:true,txt:`Producto “${nom}” trae un número en el nombre`,sub:`Sugerencia: “${resto}” a ${money(np)}${pr>0&&pr!==num?' (ya tenía precio '+money(pr)+', lo dejo)':''}`,
+        fix:{t:'prod',i,nombre:resto,precio:np},av:`el producto “${nom}” tenía el precio escrito en el nombre`,hecho:`quedó como “${resto}” a ${money(np)}`});return}
+    if(pr<=0)R.push({alto:true,txt:`Producto “${nom}” no tiene precio`,sub:'Ábrelo como el negocio y ponle precio, o pregúntale cuánto cuesta',av:`el producto “${nom}” no tiene precio`});
+    if(nom&&nom===nom.toLowerCase()&&/[a-z]/.test(nom)&&!m&&prods.filter(q=>normN(q.nombre)===normN(nom)).length<2)R.push({txt:`Producto “${nom}” está en minúsculas`,sub:'Sugerencia: “'+cap(nom)+'”',fix:{t:'prod',i,nombre:cap(nom),precio:pr},av:`el nombre del producto “${nom}” estaba en minúsculas`,hecho:`quedó como “${cap(nom)}”`});
+  });
+  const rep={};prods.forEach(p=>{const k=normN(p.nombre);(rep[k]=rep[k]||[]).push(p)});
+  Object.values(rep).filter(a=>a.length>1&&normN(a[0].nombre)).forEach(a=>R.push({alto:true,txt:`Producto repetido: “${a[0].nombre}” (${a.length} veces)`,sub:'Precios: '+a.map(p=>money(p.precio)).join(', ')+'. Ábrelo como el negocio y deja uno',av:`el producto “${a[0].nombre}” aparece ${a.length} veces con precios ${a.map(p=>money(p.precio)).join(', ')}. ¿Cuál es el bueno?`}));
+  /* caja abierta olvidada */
+  D.cs.filter(c=>c.abre&&!c.cierra&&c.fecha<hoy).forEach(c=>R.push({alto:true,txt:`Se quedó abierta la caja del ${dshort(c.fecha)}`,sub:'Mientras siga abierta, las ventas nuevas se cuentan en ese día',fix:{t:'cerrar',fecha:c.fecha},av:`la caja del ${dshort(c.fecha)} se quedó abierta`,hecho:'la cerramos para que tus ventas nuevas caigan en el día correcto'}));
+  /* días con ventas y sin corte (últimos 14 días, sin contar el día en curso) */
+  const conCorte=new Set(D.cs.filter(c=>c.guardado).map(c=>c.fecha));
+  const sinC=[...new Set(VS.map(v=>v.fecha))].filter(f=>f<hoy&&f>=atras(14)&&!conCorte.has(f)).sort();
+  if(sinC.length)R.push({txt:`${sinC.length} día${sinC.length>1?'s':''} con ventas y sin corte guardado`,sub:sinC.map(dshort).join(', '),av:`los días ${sinC.map(dshort).join(', ')} tienen ventas pero no tienen corte de caja guardado. Para que tu caja cuadre, cuenta tu dinero y guarda el corte en la pestaña Corte`});
+  /* diferencias grandes en cortes (misma cuenta que “Dinero real en caja”) */
+  const sig=k=>{const d=kdate(k);d.setDate(d.getDate()+1);return dkey(d)};
+  const prim=[...VS.map(x=>x.fecha),...GS.map(x=>x.fecha)].sort()[0]||'0000-00-00';
+  const gc=D.cs.filter(c=>c.guardado&&+c.contado>0).sort((a,b)=>a.fecha<b.fecha?-1:1);
+  gc.forEach((c,i)=>{const p=gc[i-1],ini=+c.fondo>0?+c.fondo:p?+p.contado:0,desde=+c.fondo>0?c.fecha:p?sig(p.fecha):prim,en=f=>f&&f>=desde&&f<=c.fecha;
+    const esp=ini+sum(VS.filter(x=>en(x.fiado?x.pagado_dia:x.fecha)),x=>+x.total)-sum(GS.filter(x=>en(x.fecha)),x=>+x.monto),dif=+c.contado-esp;
+    if(c.fecha>=atras(14)&&Math.abs(dif)>=100)R.push({alto:Math.abs(dif)>=300,txt:`Corte del ${dshort(c.fecha)}: ${dif>0?'sobran':'faltan'} ${money(Math.abs(dif))}`,sub:`Contó ${money(c.contado)} y debía haber ${money(esp)}. Puede ser un gasto sin anotar, una venta de más o el inicio de caja mal puesto`,av:`en el corte del ${dshort(c.fecha)} ${dif>0?'sobran':'faltan'} ${money(Math.abs(dif))} (contaste ${money(c.contado)} y debía haber ${money(esp)}). ¿Hubo algún gasto, retiro o dinero que metiste que no se anotó?`})});
+  /* gastos raros */
+  const gg=GS.filter(g=>g.tipo==='gasto').map(g=>+g.monto).sort((a,b)=>a-b),med=gg.length?gg[Math.floor(gg.length/2)]:0;
+  GS.filter(g=>g.fecha>=atras(30)&&(+g.monto<=0||(g.tipo==='gasto'&&gg.length>=5&&+g.monto>=300&&+g.monto>med*5))).forEach(g=>R.push({txt:`${g.tipo==='inversion'?'Inversión':'Gasto'} “${g.descripcion||g.categoria}” de ${money(g.monto)} el ${dshort(g.fecha)}`,sub:+g.monto<=0?'Monto en cero':`Mucho más alto que lo normal (sus gastos suelen ser de ${money(med)})`,av:`${g.tipo==='inversion'?'la inversión':'el gasto'} “${g.descripcion||g.categoria}” de ${money(g.monto)} del ${dshort(g.fecha)} se ve fuera de lo normal. ¿Está bien el monto o era inversión?`}));
+  /* ventas en cero */
+  const v0=VS.filter(v=>+v.total<=0&&v.fecha>=atras(30));
+  if(v0.length)R.push({txt:`${v0.length} venta${v0.length>1?'s':''} en $0`,sub:v0.slice(0,5).map(v=>dshort(v.fecha)+' '+(v.hora||'')).join(', '),av:`hay ${v0.length} venta${v0.length>1?'s':''} registrada${v0.length>1?'s':''} en $0. Seguramente un producto sin precio`});
+  /* fiado viejo */
+  const fv={};VS.filter(v=>v.fiado&&!v.pagado_dia&&v.fecha<atras(7)).forEach(v=>{const k=v.fiado;fv[k]=fv[k]||{t:0,f:v.fecha};fv[k].t+=+v.total;if(v.fecha<fv[k].f)fv[k].f=v.fecha});
+  Object.entries(fv).forEach(([k,x])=>R.push({txt:`${k} debe ${money(x.t)} desde el ${dshort(x.f)}`,sub:'Fiado de más de 7 días sin pagar',av:`${k} te debe ${money(x.t)} desde el ${dshort(x.f)}. Si ya te pagó, márcalo en la pestaña Fiado → “Ya pagó”`}));
+  return R;
+}
+async function corregir(x){
+  const D=A.det,f=x.fix;
+  if(f.t==='prod'){const ps=structuredClone(D.pf.productos);ps[f.i]={...ps[f.i],nombre:f.nombre,precio:f.precio};
+    const r=await sb.from('perfiles').update({productos:ps,actualizado:new Date().toISOString()}).eq('user_id',D.uid).select('user_id');if(r.error||!r.data.length)throw r.error||new Error('No se pudo guardar')}
+  if(f.t==='cerrar'){const r=await sb.from('cortes').update({cierra:new Date().toISOString(),actualizado:new Date().toISOString()}).eq('user_id',D.uid).eq('fecha',f.fecha).select('fecha');if(r.error||!r.data.length)throw r.error||new Error('No se pudo guardar')}
+}
+document.addEventListener('input',e=>{if(e.target.id==='rT'&&A.det)A.det.bor=e.target.value});
+function prepAviso(txt){const t=$('rT');if(!t)return;t.value=(t.value.trim()?t.value.trim()+'\n\n':'Hola. ')+txt;A.det.bor=t.value;t.scrollIntoView({behavior:'smooth',block:'center'});t.focus()}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-rfix],[data-rav]');if(!b||!A.det||!A.det.rev)return;
+  const x=A.det.rev[+(b.dataset.rfix??b.dataset.rav)];if(!x)return;
+  if(b.dataset.rav!=null){prepAviso('La revisión automática de Caja Fácil encontró que '+x.av+'.'+FIRMA_AUTO);return}
+  b.disabled=true;try{await corregir(x);const msg='La revisión automática de Caja Fácil encontró que '+x.av+', y lo corregimos: '+x.hecho+'. Ya lo ves en tu app; si algo no está bien, dinos por aquí.'+FIRMA_AUTO;
+    const bor=A.det.bor;await verNegocio(A.det.uid);A.det.bor=bor;detalle();toast('Corregido ✓ Revisa el mensaje y toca Enviar');prepAviso(msg)}catch(err){b.disabled=false;toast(emsg(err),1)}});
 function descSop(x){
   const[,t,op]=String(x.accion).split(':'),a=(x.detalle&&x.detalle.antes)||{},d=(x.detalle&&x.detalle.despues)||{};
   if(t==='ventas'){const q='venta de '+money(d.total)+' del '+dshort(d.fecha);return op==='insert'?'Agregaste '+q:(!a.borrado&&d.borrado?'Quitaste ':'Cambiaste ')+q+(d.fiado&&!a.pagado_dia&&d.pagado_dia?' (fiado pagado)':'')}
@@ -248,11 +306,12 @@ function detalle(){
     const dt=d=>Math.abs(d)<0.01?'<b class="pos">Cuadra</b>':d>0?'<b class="pos">Sobra '+money(d)+'</b>':'<b class="neg">Falta '+money(-d)+'</b>';
     const debe=sum(VS.filter(x=>x.fiado&&!x.pagado_dia),x=>+x.total),dTxt=debe>0?`<p class="note">Le deben (fiado): <b>${money(debe)}</b></p>`:'';
     return dTxt+(U?`<p class="note">Último corte guardado: ${esc(dshort(U.f))}. Inicio ${money(U.ini)} · debía haber = inicio + ventas cobradas − inversión − gastos del día.</p><div class="stats"><div class="stat hi"><span>Hay en caja (contado)</span><b>${money(U.cont)}</b></div><div class="stat"><span>Debía haber</span><b>${money(U.esp)}</b></div><div class="stat"><span>Diferencia</span><b>${dt(U.dif)}</b></div></div>`+K.slice(0,20).map(x=>`<div class="row"><span>${esc(dshort(x.f))}</span><span><b>${money(x.cont)}</b> · ${dt(x.dif)}</span></div>`).join(''):'<div class="empty">Sin cortes guardados</div>');})()}
+    <h2 style="margin-top:14px">🔎 Revisión automática</h2>${(()=>{const R=revisar(D);D.rev=R;return R.length?`<p class="note">Encontré ${R.length} cosa${R.length>1?'s':''} por revisar. “Corregir” lo arregla y queda en “Cambios de soporte” (se puede deshacer). “Avisar” prepara un mensaje honesto en el chat.</p>`+R.map((x,i)=>`<div class="row"><span><span class="pill${x.alto?' r':' y'}">${x.alto?'Importante':'Revisar'}</span> ${esc(x.txt)}${x.sub?`<span class="sub">${esc(x.sub)}</span>`:''}</span><span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${x.fix?`<button class="okb" data-rfix="${i}">Corregir</button>`:''}<button data-rav="${i}">Avisar</button></span></div>`).join(''):'<div class="empty">✓ No encontré errores</div>'})()}
     <h2 style="margin-top:14px">💬 Chat con el cliente</h2>
     <div class="chat">${(D.msgs||[]).length?D.msgs.map(m=>`<div class="bur ${m.de==='soporte'?'yo':'el'}">${esc(m.texto)}<small>${m.de==='soporte'?'Soporte':'Cliente'} · ${hace(m.creado)}</small></div>`).join(''):'<div class="empty">Sin mensajes</div>'}</div>
     <label for="plant" style="font-weight:700">Respuesta rápida</label>
     <select id="plant" style="width:100%;margin:4px 0 8px"><option value="">— Elegir plantilla —</option>${PLANT.map((x,i)=>`<option value="${i}">${esc(x[0])}</option>`).join('')}</select>
-    <textarea id="rT" rows="4" maxlength="2000" placeholder="Escribe tu respuesta. Firma: Soporte Caja Fácil" style="width:100%;font:inherit;padding:10px;border-radius:12px;border:1px solid var(--line)"></textarea>
+    <textarea id="rT" rows="4" maxlength="2000" placeholder="Escribe tu respuesta. Firma: Soporte Caja Fácil" style="width:100%;font:inherit;padding:10px;border-radius:12px;border:1px solid var(--line)">${esc(D.bor||'')}</textarea>
     <div class="tools" style="margin-top:8px"><button class="pri" data-a="responder">Enviar respuesta</button></div>
     <h2 style="margin-top:14px">Cambios de soporte</h2>${(D.sop||[]).length?D.sop.map(x=>`<div class="row"><span>${esc(descSop(x))}<span class="sub">${hace(x.creado)}${x.detalle&&x.detalle.deshecho?' · deshecho':''}</span></span>${x.detalle&&x.detalle.deshecho?'':`<button data-undo="${x.id}">Deshacer</button>`}</div>`).join(''):'<div class="empty">No has hecho cambios en este negocio</div>'}
     <h2 style="margin-top:14px">Sus productos (${prods.length})</h2>${prods.length?prods.map(p=>`<div class="row"><span>${esc(p.nombre)}</span><b>${money(p.precio)}</b></div>`).join(''):'<div class="empty">Aún no agrega productos</div>'}</section>
@@ -279,7 +338,7 @@ document.addEventListener('click',async e=>{
     if(d.ok){b.disabled=true;const act=d.v==='1';await rpc('admin_estado',{p_user:d.ok,p_activo:act,p_motivo:act?null:($('mot')?.value||null)});$('dlg').close();toast(act?'Negocio reactivado ✓':'Negocio suspendido');await cargar();if(A.det){A.det.pf&&(A.det.pf.activo=act);A.det.n=A.list.find(x=>x.user_id===A.det.uid);detalle()}else lista();return}
     switch(d.a){
       case 'cerrar':$('dlg').close();break;
-      case 'responder':{const t=($('rT').value||'').trim();if(!t||!A.det)return;b.disabled=true;await q(sb.from('mensajes').insert({user_id:A.det.uid,de:'soporte',texto:t.slice(0,2000)}));toast('Respuesta enviada ✓');verNegocio(A.det.uid);break}
+      case 'responder':{const t=($('rT').value||'').trim();if(!t||!A.det)return;b.disabled=true;await q(sb.from('mensajes').insert({user_id:A.det.uid,de:'soporte',texto:t.slice(0,2000)}));toast('Respuesta enviada ✓');A.det.bor='';verNegocio(A.det.uid);break}
       case 'recargar':await cargar();lista();toast('Actualizado ✓');break;
       case 'copiarInv':copy(invitacion(),'Mensaje copiado');break;
       case 'copiarLink':copy(APP_URL,'Link copiado');break;
