@@ -167,7 +167,7 @@ async function verNegocio(uid){
   try{
     const[pf,vs,gs,cs]=await Promise.all([
       q(sb.from('perfiles').select('negocio,productos,activo,creado,acepto_aviso,aviso_version,inicio_fecha,inicio_monto').eq('user_id',uid).maybeSingle()),
-      todas('ventas','id,fecha,hora,total,pago,items,borrado,creado,fiado,pagado_dia',uid,'id'),
+      todas('ventas','id,fecha,hora,total,pago,items,borrado,creado,fiado,pagado_dia,transferencia,confirmada,comprobante',uid,'id'),
       todas('gastos','id,tipo,fecha,categoria,descripcion,monto,de_caja,borrado',uid,'id'),
       todas('cortes','fecha,fondo,contado,guardado,actualizado,abre,cierra',uid,'fecha')]);
     const msgs=await q(sb.from('mensajes').select('id,de,texto,creado,leido').eq('user_id',uid).order('creado',{ascending:false}).limit(200));
@@ -182,6 +182,7 @@ function horaDe(v){const m=String(v.hora||'').match(/(\d{1,2}):(\d{2})\s*([ap])/
 const hLab=h=>{const a=h%12||12;return a+(h<12?' am':' pm')};
 document.addEventListener('change',e=>{const k=e.target.dataset&&e.target.dataset.fd;if(k&&e.target.value){A[k]=e.target.value;detalle()}});
 const PLANT=[
+ ['Transferencias','Hola. Para cobrar por transferencia:\n1) Una vez: en Productos → “Cobro por transferencia” pon tu banco, nombre y CLABE y toca Guardar.\n2) Arma el pedido en Ventas y toca el botón azul “Transferencia”: tu cliente escanea el QR y copia tus datos.\n3) Toma foto del comprobante y guarda. Cuando veas el dinero en tu banco toca “Ya cayó” en Ventas del día.\nEsas ventas no entran al corte de caja porque el dinero está en el banco.\n— Soporte Caja Fácil'],
  ['Inicio de caja','Hola, para poner tu inicio de caja:\n1) En Ventas, arriba, toca “Abrir caja”.\n2) Escribe con cuánto dinero empiezas (si ya hiciste un corte, la app pone lo que contaste).\n3) Toca “Abrir caja”.\nPara corregirlo después: Corte → elige el día → “¿Con cuánto dinero empezó la caja este día?”.\n— Soporte Caja Fácil'],
  ['Abrir y cerrar caja','Hola. Al empezar a vender toca “Abrir caja” en Ventas: todo lo que vendas cuenta para ese día aunque pase de las 12. Al terminar ve a Corte, cuenta billetes y monedas y toca “Cerrar caja y guardar corte”.\n— Soporte Caja Fácil'],
  ['Corte de caja','Hola. Para tu corte: ve a Corte, revisa el día, escribe cuántas piezas tienes de cada billete y moneda y toca “Guardar corte”. Te dice si cuadra, sobra o falta.\n— Soporte Caja Fácil'],
@@ -190,6 +191,9 @@ const PLANT=[
  ['Revisamos y corregimos','Hola. Revisamos tu cuenta y corregimos lo siguiente:\n- \nYa puedes verlo en tu app (ciérrala y ábrela si no lo ves).\n— Soporte Caja Fácil'],
  ['Necesitamos que nos expliques','Hola. Revisando tu cuenta encontramos algo que solo tú nos puedes aclarar:\n- \n¿Nos ayudas a confirmarlo por aquí?\n— Soporte Caja Fácil'],
 ];
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-comp]');if(!b)return;
+  const{data,error}=await sb.storage.from('comprobantes').createSignedUrl(b.dataset.comp,600);
+  if(error||!data){toast(emsg(error||new Error('No se pudo abrir')),1);return}window.open(data.signedUrl,'_blank','noopener')});
 document.addEventListener('change',e=>{if(e.target.id==='plant'&&e.target.value!==''){$('rT').value=PLANT[+e.target.value][1];$('rT').focus()}});
 /* ===== revisión automática: solo detecta; corregir siempre es decisión del administrador ===== */
 const normN=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
@@ -223,7 +227,7 @@ function revisar(D){
   const prim=[...VS.map(x=>x.fecha),...GS.map(x=>x.fecha)].sort()[0]||'0000-00-00';
   const gc=D.cs.filter(c=>c.guardado&&+c.contado>0).sort((a,b)=>a.fecha<b.fecha?-1:1);
   gc.forEach((c,i)=>{const p=gc[i-1],ini=+c.fondo>0?+c.fondo:p?+p.contado:0,desde=+c.fondo>0?c.fecha:p?sig(p.fecha):prim,en=f=>f&&f>=desde&&f<=c.fecha;
-    const esp=ini+sum(VS.filter(x=>en(x.fiado?x.pagado_dia:x.fecha)),x=>+x.total)-sum(GS.filter(x=>en(x.fecha)),x=>+x.monto),dif=+c.contado-esp;
+    const esp=ini+sum(VS.filter(x=>!x.transferencia&&en(x.fiado?x.pagado_dia:x.fecha)),x=>+x.total)-sum(GS.filter(x=>en(x.fecha)),x=>+x.monto),dif=+c.contado-esp;
     if(c.fecha>=atras(14)&&Math.abs(dif)>=100)R.push({alto:Math.abs(dif)>=300,txt:`Corte del ${dshort(c.fecha)}: ${dif>0?'sobran':'faltan'} ${money(Math.abs(dif))}`,sub:`Contó ${money(c.contado)} y debía haber ${money(esp)}. Puede ser un gasto sin anotar, una venta de más o el inicio de caja mal puesto`,av:`en el corte del ${dshort(c.fecha)} ${dif>0?'sobran':'faltan'} ${money(Math.abs(dif))} (contaste ${money(c.contado)} y debía haber ${money(esp)}). ¿Hubo algún gasto, retiro o dinero que metiste que no se anotó?`})});
   /* gastos raros */
   const gg=GS.filter(g=>g.tipo==='gasto').map(g=>+g.monto).sort((a,b)=>a-b),med=gg.length?gg[Math.floor(gg.length/2)]:0;
@@ -231,6 +235,9 @@ function revisar(D){
   /* ventas en cero */
   const v0=VS.filter(v=>+v.total<=0&&v.fecha>=atras(30));
   if(v0.length)R.push({txt:`${v0.length} venta${v0.length>1?'s':''} en $0`,sub:v0.slice(0,5).map(v=>dshort(v.fecha)+' '+(v.hora||'')).join(', '),av:`hay ${v0.length} venta${v0.length>1?'s':''} registrada${v0.length>1?'s':''} en $0. Seguramente un producto sin precio`});
+  /* transferencias sin confirmar */
+  const tv=VS.filter(v=>v.transferencia&&!v.confirmada&&v.fecha<atras(2));
+  if(tv.length)R.push({txt:`${tv.length} transferencia${tv.length>1?'s':''} sin confirmar (${money(sum(tv,v=>+v.total))})`,sub:'De hace más de 2 días: '+[...new Set(tv.map(v=>dshort(v.fecha)))].slice(0,5).join(', '),av:`tienes ${tv.length} venta${tv.length>1?'s':''} por transferencia sin confirmar por ${money(sum(tv,v=>+v.total))}. Revisa en tu banco si ya cayeron y toca “Ya cayó” en Ventas del día`});
   /* fiado viejo */
   const fv={};VS.filter(v=>v.fiado&&!v.pagado_dia&&v.fecha<atras(7)).forEach(v=>{const k=v.fiado;fv[k]=fv[k]||{t:0,f:v.fecha};fv[k].t+=+v.total;if(v.fecha<fv[k].f)fv[k].f=v.fecha});
   Object.entries(fv).forEach(([k,x])=>R.push({txt:`${k} debe ${money(x.t)} desde el ${dshort(x.f)}`,sub:'Fiado de más de 7 días sin pagar',av:`${k} te debe ${money(x.t)} desde el ${dshort(x.f)}. Si ya te pagó, márcalo en la pestaña Fiado → “Ya pagó”`}));
@@ -251,7 +258,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-rfix
     const bor=A.det.bor;await verNegocio(A.det.uid);A.det.bor=bor;detalle();toast('Corregido ✓ Revisa el mensaje y toca Enviar');prepAviso(msg)}catch(err){b.disabled=false;toast(emsg(err),1)}});
 function descSop(x){
   const[,t,op]=String(x.accion).split(':'),a=(x.detalle&&x.detalle.antes)||{},d=(x.detalle&&x.detalle.despues)||{};
-  if(t==='ventas'){const q='venta de '+money(d.total)+' del '+dshort(d.fecha);return op==='insert'?'Agregaste '+q:(!a.borrado&&d.borrado?'Quitaste ':'Cambiaste ')+q+(d.fiado&&!a.pagado_dia&&d.pagado_dia?' (fiado pagado)':'')}
+  if(t==='ventas'){const q='venta de '+money(d.total)+' del '+dshort(d.fecha);return op==='insert'?'Agregaste '+q:(!a.borrado&&d.borrado?'Quitaste ':'Cambiaste ')+q+(d.fiado&&!a.pagado_dia&&d.pagado_dia?' (fiado pagado)':'')+(d.transferencia&&!a.confirmada&&d.confirmada?' (transferencia confirmada)':'')}
   if(t==='gastos'){const q=(d.tipo==='inversion'?'inversión':'gasto')+' “'+(d.descripcion||d.categoria)+'” de '+money(d.monto);return op==='insert'?'Agregaste '+q:(!a.borrado&&d.borrado?'Quitaste ':'Cambiaste ')+q}
   if(t==='cortes')return (op==='insert'?'Creaste':'Cambiaste')+' el corte del '+dshort(d.fecha)+(d.contado>0?' (contado '+money(d.contado)+')':'');
   if(t==='perfiles'){const c=[];if(a.negocio!==d.negocio)c.push('nombre');if(JSON.stringify(a.productos)!==JSON.stringify(d.productos))c.push('productos y precios');if(a.hora_cierre!==d.hora_cierre)c.push('horario');return'Cambiaste '+(c.join(', ')||'la configuración')}
@@ -293,14 +300,14 @@ function detalle(){
     return hs.length?`<p class="note">Hora pico: ${hLab(pico)} a ${hLab((pico+1)%24)} · ${money(H[pico].t)}</p>`+hs.map(h=>`<div class="bar"><span>${hLab(h)} a ${hLab((h+1)%24)} · ${H[h].n}</span><b>${money(H[h].t)}</b><i style="width:${H[h].t/hm*100}%"></i></div>`).join(''):'<div class="empty">Sin ventas con hora</div>'})()}</section>
   <section><h2>Lo más vendido</h2>${tp.length?tp.slice(0,15).map(([k,p])=>`<div class="bar"><span>${esc(k)} · <b>${p.n}</b></span><b>${money(p.t)}</b><i style="width:${p.t/tm*100}%"></i></div>`).join(''):'<div class="empty">Sin ventas</div>'}
     <h2 style="margin-top:14px">Gastos por categoría</h2>${cats.length?cats.map(([c,m])=>`<div class="bar"><span>${esc(c)}</span><b>${money(m)}</b><i class="g" style="width:${m/cm*100}%"></i></div>`).join(''):'<div class="empty">Sin gastos</div>'}</section>
-  <section><h2>Últimas ventas</h2>${S.length?S.slice(-25).reverse().map(v=>`<div class="row"><span>${esc((Array.isArray(v.items)?v.items:[]).map(l=>l.cant+' '+l.nombre).join(', '))}<span class="sub">${esc(dshort(v.fecha))} ${esc(v.hora||'')}</span></span><b>${money(v.total)}</b></div>`).join(''):'<div class="empty">Sin ventas</div>'}</section>
+  <section><h2>Últimas ventas</h2>${S.length?S.slice(-25).reverse().map(v=>`<div class="row"><span>${esc((Array.isArray(v.items)?v.items:[]).map(l=>l.cant+' '+l.nombre).join(', '))}<span class="sub">${esc(dshort(v.fecha))} ${esc(v.hora||'')}${v.transferencia?(v.confirmada?' · transferencia ✓':' · transferencia por confirmar'):''}${v.fiado?' · fiado':''}</span>${v.comprobante?`<button data-comp="${esc(v.comprobante)}" style="min-height:34px;margin-top:4px">Ver comprobante</button>`:''}</span><b>${money(v.total)}</b></div>`).join(''):'<div class="empty">Sin ventas</div>'}</section>
   <section><h2>Dinero real en caja (cortes)</h2>${(()=>{
     /* cada día arranca con su inicio: lo que marcó al abrir caja (fondo) o su corte guardado anterior */
     const sig=k=>{const d=new Date(k+'T12:00:00');d.setDate(d.getDate()+1);return d.toISOString().slice(0,10)};
     const prim=[...VS.map(x=>x.fecha),...GS.map(x=>x.fecha)].sort()[0]||'0000-00-00';
     const gc=cs.filter(c=>c.guardado&&+c.contado>0).sort((a,b)=>a.fecha<b.fecha?-1:1);
     const todos=gc.map((c,i)=>{const p=gc[i-1],ini=+c.fondo>0?+c.fondo:p?+p.contado:0,desde=+c.fondo>0?c.fecha:p?sig(p.fecha):prim,en=f=>f&&f>=desde&&f<=c.fecha;
-      const esp=ini+sum(VS.filter(x=>en(x.fiado?x.pagado_dia:x.fecha)),x=>+x.total)-sum(GS.filter(x=>en(x.fecha)),x=>+x.monto);
+      const esp=ini+sum(VS.filter(x=>!x.transferencia&&en(x.fiado?x.pagado_dia:x.fecha)),x=>+x.total)-sum(GS.filter(x=>en(x.fecha)),x=>+x.monto);
       return{f:c.fecha,ini,cont:+c.contado,esp,dif:+c.contado-esp}}).reverse();
     const U=todos.find(x=>x.f<=b),K=todos.filter(x=>inR(x.f));
     const dt=d=>Math.abs(d)<0.01?'<b class="pos">Cuadra</b>':d>0?'<b class="pos">Sobra '+money(d)+'</b>':'<b class="neg">Falta '+money(-d)+'</b>';

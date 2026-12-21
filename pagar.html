@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Pagar por transferencia</title>
+<link rel="icon" href="img/icono-64.png">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff8f2,#1c0d0b);--card:light-dark(#fff,#2a1512);--ink:light-dark(#2b120e,#fbeee6);--soft:light-dark(#7a5a50,#c9aaa0);--red:#b3261e;--cin:light-dark(#f3e1d2,#3b201a);--okb:#1f7a3a;--line:light-dark(#ead6c8,#4a2a23)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:var(--red);color:#fff;padding:16px}
+header h1{margin:0;font-size:22px}header small{opacity:.9}
+main{max-width:480px;margin:0 auto;padding:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+.monto{font-size:34px;font-weight:800;margin:2px 0}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border:0}
+.row span{display:block;font-size:14px;color:var(--soft)}
+.row b{font-size:18px;overflow-wrap:anywhere}
+button{border:0;border-radius:12px;min-height:48px;padding:0 16px;font:inherit;font-weight:700;background:var(--okb);color:#fff;cursor:pointer}
+button.ok{background:var(--cin);color:var(--ink)}
+.note{color:var(--soft);font-size:14px}
+.err{background:var(--red);color:#fff;border-radius:12px;padding:14px;font-weight:700}
+</style>
+</head>
+<body>
+<header><h1 id="neg">Pago por transferencia</h1><small>Caja Fácil</small></header>
+<main id="m"></main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const p=new URLSearchParams(location.hash.slice(1));
+const g=k=>(p.get(k)||'').trim().slice(0,80);
+const neg=g('g'),m=parseFloat(g('m')),money=n=>n.toLocaleString('es-MX',{style:'currency',currency:'MXN'});
+if(neg){$('neg').textContent=neg;document.title='Pagar a '+neg}
+const campos=[['c','CLABE interbancaria'],['j','Número de tarjeta'],['n','Número de cuenta'],['t','A nombre de'],['b','Banco']].filter(([k])=>g(k));
+if(!campos.length){$('m').innerHTML='<div class="err">Este código no trae datos de cuenta. Pide al negocio que te los dé.</div>'}
+else{
+  $('m').innerHTML=(m>0?`<div class="card"><span class="note">Total a pagar</span><div class="monto">${money(m)}</div><button style="width:100%" data-v="${m.toFixed(2)}">Copiar monto</button></div>`:'')+
+  `<div class="card">${campos.map(([k,l])=>`<div class="row"><div><span>${l}</span><b>${esc(k==='c'&&/^\d{18}$/.test(g(k))?g(k).replace(/^(\d{3})(\d{3})(\d{11})(\d)$/,'$1 $2 $3 $4'):g(k))}</b></div>${['c','j','n'].includes(k)?`<button data-v="${esc(g(k).replace(/\s/g,''))}">Copiar</button>`:''}</div>`).join('')}</div>
+  <p class="note">1. Toca <b>Copiar</b> y pega el número en la app de tu banco.<br>2. Haz la transferencia${m>0?' por '+money(m):''}.<br>3. Enséñale el comprobante al negocio.</p>`;
+  document.addEventListener('click',async e=>{const b=e.target.closest('[data-v]');if(!b)return;
+    try{await navigator.clipboard.writeText(b.dataset.v)}catch(x){const t=document.createElement('textarea');t.value=b.dataset.v;document.body.appendChild(t);t.select();document.execCommand('copy');t.remove()}
+    const o=b.textContent;b.textContent='Copiado ✓';b.className='ok';setTimeout(()=>{b.textContent=o;b.className=''},1500)});
+}
+}
+</script>
+</body>
+</html>
