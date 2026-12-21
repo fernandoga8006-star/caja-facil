@@ -144,7 +144,7 @@ function lista(){
       <div class="tools"><a class="btn pri" href="#n=${esc(n.user_id)}">Ver negocio</a>${n.es_admin?'':`<button class="${n.activo?'':'okb'}" data-st="${esc(n.user_id)}" data-v="${n.activo?0:1}">${n.activo?'Suspender':'Reactivar'}</button>`}</div>
     </div>`).join(''):'<div class="empty">'+(L.length?'Ningún negocio con ese filtro':'Aún no tienes clientes. Mándales la invitación de arriba.')+'</div>'}</div></section>
   <div class="two">
-  <section><h2>Bitácora</h2>${A.bit.length?A.bit.map(x=>`<div class="row"><span>${esc({suspender:'Suspendiste',reactivar:'Reactivaste',admin_reclamado:'Activaste el panel'}[x.accion]||x.accion)} <b>${esc(x.accion==='admin_reclamado'?'':nb(x.user_id))}</b>${x.detalle&&x.detalle.motivo?'<span class="sub">Motivo: '+esc(x.detalle.motivo)+'</span>':''}</span><span class="sub" style="text-align:end">${hace(x.creado)}</span></div>`).join(''):'<div class="empty">Sin movimientos</div>'}</section>
+  <section><h2>Bitácora</h2>${A.bit.length?A.bit.map(x=>`<div class="row"><span>${esc(String(x.accion).startsWith('soporte:')?'Soporte · '+descSop(x)+' en':{suspender:'Suspendiste',reactivar:'Reactivaste',admin_reclamado:'Activaste el panel'}[x.accion]||x.accion)} <b>${esc(x.accion==='admin_reclamado'?'':nb(x.user_id))}</b>${x.detalle&&x.detalle.motivo?'<span class="sub">Motivo: '+esc(x.detalle.motivo)+'</span>':''}</span><span class="sub" style="text-align:end">${hace(x.creado)}</span></div>`).join(''):'<div class="empty">Sin movimientos</div>'}</section>
   <section><h2>Exportar</h2><p class="note" style="margin-top:0">Ventas, gastos y utilidad por día de todos los negocios, para abrir en Excel.</p><div class="tools" style="margin-top:8px"><button data-a="csv">Descargar resumen por día (CSV)</button><button data-a="csvNeg">Descargar lista de clientes (CSV)</button></div></section>
   </div>`);
   $('busca').addEventListener('input',e=>{A.busca=e.target.value;const pos=e.target.selectionStart;lista();const i=$('busca');i.focus();i.setSelectionRange(pos,pos)});
@@ -162,13 +162,22 @@ async function verNegocio(uid){
       todas('ventas','id,fecha,hora,total,pago,items,borrado,creado,fiado,pagado_dia',uid,'id'),
       todas('gastos','id,tipo,fecha,categoria,descripcion,monto,de_caja,borrado',uid,'id'),
       todas('cortes','fecha,fondo,contado,guardado,actualizado',uid,'fecha')]);
-    A.det={uid,n,pf,vs,gs,cs};
+    const sop=await q(sb.from('bitacora').select('id,accion,detalle,creado').eq('user_id',uid).like('accion','soporte:%').order('creado',{ascending:false}).limit(50));
+    A.det={uid,n,pf,vs,gs,cs,sop};
   }catch(e){app(`<section class="err">${esc(emsg(e))}</section>`);return}
   detalle();
 }
 function horaDe(v){const m=String(v.hora||'').match(/(\d{1,2}):(\d{2})\s*([ap])/i);if(m){let h=+m[1]%12;if(/p/i.test(m[3]))h+=12;return h}return null}
 const hLab=h=>{const a=h%12||12;return a+(h<12?' am':' pm')};
 document.addEventListener('change',e=>{const k=e.target.dataset&&e.target.dataset.fd;if(k&&e.target.value){A[k]=e.target.value;detalle()}});
+function descSop(x){
+  const[,t,op]=String(x.accion).split(':'),a=(x.detalle&&x.detalle.antes)||{},d=(x.detalle&&x.detalle.despues)||{};
+  if(t==='ventas'){const q='venta de '+money(d.total)+' del '+dshort(d.fecha);return op==='insert'?'Agregaste '+q:(!a.borrado&&d.borrado?'Quitaste ':'Cambiaste ')+q+(d.fiado&&!a.pagado_dia&&d.pagado_dia?' (fiado pagado)':'')}
+  if(t==='gastos'){const q=(d.tipo==='inversion'?'inversión':'gasto')+' “'+(d.descripcion||d.categoria)+'” de '+money(d.monto);return op==='insert'?'Agregaste '+q:(!a.borrado&&d.borrado?'Quitaste ':'Cambiaste ')+q}
+  if(t==='cortes')return (op==='insert'?'Creaste':'Cambiaste')+' el corte del '+dshort(d.fecha)+(d.contado>0?' (contado '+money(d.contado)+')':'');
+  if(t==='perfiles'){const c=[];if(a.negocio!==d.negocio)c.push('nombre');if(JSON.stringify(a.productos)!==JSON.stringify(d.productos))c.push('productos y precios');if(a.hora_cierre!==d.hora_cierre)c.push('horario');return'Cambiaste '+(c.join(', ')||'la configuración')}
+  return x.accion;
+}
 function rango(){const t=today(),d=new Date();
   if(A.per==='hoy')return[t,t,'Hoy'];
   if(A.per==='dia'){const k=A.dD||t;return[k,k,'Día '+dshort(k)]}
@@ -191,7 +200,8 @@ function detalle(){
   const prods=Array.isArray(pf&&pf.productos)?pf.productos:[];
   const activo=pf?pf.activo:(n&&n.activo);
   app(`<section><div class="top" style="flex-wrap:wrap"><span><span class="pill${activo?'':' r'}">${activo?'Activo':'Suspendido'}</span> <span class="sub" style="display:inline">Alta ${fecha(pf&&pf.creado)} · aviso ${pf&&pf.acepto_aviso?'aceptado '+fecha(pf.acepto_aviso):'sin aceptar'}</span></span>
-    ${n&&!n.es_admin?`<button class="${activo?'':'okb'}" data-st="${esc(D.uid)}" data-v="${activo?0:1}">${activo?'Suspender':'Reactivar'}</button>`:''}</div>
+    <span style="display:flex;gap:6px;flex-wrap:wrap">${n&&!n.es_admin?`<a class="btn pri" href="index.html?soporte=${encodeURIComponent(D.uid)}">🛠 Abrir como el negocio</a><button class="${activo?'':'okb'}" data-st="${esc(D.uid)}" data-v="${activo?0:1}">${activo?'Suspender':'Reactivar'}</button>`:''}</span></div>
+    <p class="note">“Abrir como el negocio” te deja ver y corregir todo igual que el dueño, cuando te pida ayuda. Cada cambio queda abajo en “Cambios de soporte” y se puede deshacer.</p>
     <div class="seg" style="margin-top:10px">${[['hoy','Hoy'],['dia','Día'],['7','7 días'],['mes','Mes'],['rango','Fechas'],['todo','Todo']].map(([k,t])=>`<button data-per="${k}" class="${A.per===k?'on':''}">${t}</button>`).join('')}</div>
     ${A.per==='dia'?`<div class="top" style="margin-top:8px;justify-content:flex-start;gap:8px"><label>Día <input type="date" data-fd="dD" value="${esc(a)}"></label></div>`:''}
     ${A.per==='rango'?`<div class="top" style="margin-top:8px;justify-content:flex-start;gap:8px;flex-wrap:wrap"><label>Del <input type="date" data-fd="dA" value="${esc(a)}"></label><label>al <input type="date" data-fd="dB" value="${esc(b)}"></label></div>`:''}
@@ -217,6 +227,7 @@ function detalle(){
     const dt=d=>Math.abs(d)<0.01?'<b class="pos">Cuadra</b>':d>0?'<b class="pos">Sobra '+money(d)+'</b>':'<b class="neg">Falta '+money(-d)+'</b>';
     const debe=sum(VS.filter(x=>x.fiado&&!x.pagado_dia),x=>+x.total),dTxt=debe>0?`<p class="note">Le deben (fiado): <b>${money(debe)}</b></p>`:'';
     return dTxt+(U?`<p class="note">Último corte guardado: ${esc(dshort(U.f))}. Inicio ${money(U.ini)} · debía haber = inicio + ventas cobradas − inversión − gastos del día.</p><div class="stats"><div class="stat hi"><span>Hay en caja (contado)</span><b>${money(U.cont)}</b></div><div class="stat"><span>Debía haber</span><b>${money(U.esp)}</b></div><div class="stat"><span>Diferencia</span><b>${dt(U.dif)}</b></div></div>`+K.slice(0,20).map(x=>`<div class="row"><span>${esc(dshort(x.f))}</span><span><b>${money(x.cont)}</b> · ${dt(x.dif)}</span></div>`).join(''):'<div class="empty">Sin cortes guardados</div>');})()}
+    <h2 style="margin-top:14px">Cambios de soporte</h2>${(D.sop||[]).length?D.sop.map(x=>`<div class="row"><span>${esc(descSop(x))}<span class="sub">${hace(x.creado)}${x.detalle&&x.detalle.deshecho?' · deshecho':''}</span></span>${x.detalle&&x.detalle.deshecho?'':`<button data-undo="${x.id}">Deshacer</button>`}</div>`).join(''):'<div class="empty">No has hecho cambios en este negocio</div>'}
     <h2 style="margin-top:14px">Sus productos (${prods.length})</h2>${prods.length?prods.map(p=>`<div class="row"><span>${esc(p.nombre)}</span><b>${money(p.precio)}</b></div>`).join(''):'<div class="empty">Aún no agrega productos</div>'}</section>
   </div>`);
 }
@@ -236,6 +247,7 @@ document.addEventListener('click',async e=>{
   try{
     if(d.f){A.filtro=d.f;lista();return}
     if(d.per){A.per=d.per;detalle();return}
+    if(d.undo){b.disabled=true;await rpc('admin_deshacer',{p_id:Number(d.undo)});toast('Cambio deshecho ✓');verNegocio(A.det.uid);return}
     if(d.st){dlgEstado(d.st,d.v==='1');return}
     if(d.ok){b.disabled=true;const act=d.v==='1';await rpc('admin_estado',{p_user:d.ok,p_activo:act,p_motivo:act?null:($('mot')?.value||null)});$('dlg').close();toast(act?'Negocio reactivado ✓':'Negocio suspendido');await cargar();if(A.det){A.det.pf&&(A.det.pf.activo=act);A.det.n=A.list.find(x=>x.user_id===A.det.uid);detalle()}else lista();return}
     switch(d.a){
