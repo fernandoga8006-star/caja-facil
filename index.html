@@ -269,7 +269,7 @@ body.out nav,body.out main,body.out header{display:none}
   <p style="margin:0">Entraste como <b id="uEm"></b></p>
   <p class="note">Tus datos se guardan en la nube. Si cambias de celular, entra con el mismo correo y aparece todo.</p>
   <div class="tools"><button id="uSync">Actualizar ahora</button><button id="uOut">Cerrar sesión</button></div>
-  <p class="note" style="text-align:center">Versión 19</p>
+  <p class="note" style="text-align:center">Versión 20</p>
 </section>
 <section>
   <h2>Instalar en tu celular</h2>
@@ -324,7 +324,9 @@ body.out nav,body.out main,body.out header{display:none}
 
 <div class="page" id="pg-tablero">
 <section>
-  <div class="seg" id="per"><button data-p="hoy" class="on">Hoy</button><button data-p="7">7 días</button><button data-p="mes">Mes</button><button data-p="todo">Todo</button></div>
+  <div class="seg" id="per"><button data-p="hoy" class="on">Hoy</button><button data-p="dia">Día</button><button data-p="7">7 días</button><button data-p="mes">Mes</button><button data-p="rango">Fechas</button><button data-p="todo">Todo</button></div>
+  <div class="dayrow" id="tDiaR" style="margin-top:10px" hidden><label for="tD">Día</label><input id="tD" type="date"></div>
+  <div class="dayrow" id="tRanR" style="margin-top:10px" hidden><label for="tA">Del</label><input id="tA" type="date"><label for="tB">al</label><input id="tB" type="date"></div>
   <h2 style="margin-top:12px" id="tTitle">Resultados</h2>
   <div class="edo">
     <div class="row"><span>Ventas</span><b id="tVen">$0</b></div>
@@ -347,6 +349,11 @@ body.out nav,body.out main,body.out header{display:none}
   </div>
   <p class="msg" id="kSin" style="margin-top:8px" hidden></p>
   <div id="kDias" style="margin-top:6px"></div>
+</section>
+<section>
+  <h2>Ventas por hora</h2>
+  <p class="note" style="margin-top:0" id="hTxt"></p>
+  <div id="hBars"></div>
 </section>
 <section>
   <h2>Cambio: con qué te pagan</h2>
@@ -805,6 +812,14 @@ $('cCopy').addEventListener('click',()=>{
     !(r.cont>0)?'Sin corte':Math.abs(r.dif)<0.01?'Cuadra exacto':(r.dif>0?'Sobra: ':'Falta: ')+money(Math.abs(r.dif))].join('\n'),'Corte copiado');
 });
 
+/* ---------- ventas por hora ---------- */
+function drawHoras(S){
+  const H={},nd=new Set();S.forEach(v=>{const h=horaDe(v);if(h==null)return;(H[h]=H[h]||{n:0,t:0}).n++;H[h].t+=v.t;nd.add(dayOf(v))});
+  const hs=Object.keys(H).map(Number).sort((x,y)=>hOrd(x)-hOrd(y)),mx=Math.max(1,...hs.map(h=>H[h].t)),tot=sum(hs,h=>H[h].t);
+  const pico=hs.slice().sort((x,y)=>H[y].t-H[x].t)[0];
+  $('hTxt').textContent=pico==null?'Sin ventas con hora en este periodo.':'Hora pico: de '+hLab(pico)+' a '+hLab((pico+1)%24)+' con '+money(H[pico].t)+' ('+H[pico].n+' ventas, '+Math.round(H[pico].t/tot*100)+'% de lo vendido)'+(nd.size>1?'. Suma de '+nd.size+' días.':'.');
+  $('hBars').innerHTML=hs.map(h=>`<div class="bar"><span>${hLab(h)} a ${hLab((h+1)%24)} · ${H[h].n} ventas</span><b>${money(H[h].t)}</b><i style="width:${H[h].t/mx*100}%"></i></div>`).join('')||'<div class="empty">Sin ventas</div>';
+}
 /* ---------- estadística de cambio ---------- */
 const DCAM=[1000,500,200,100,50,20,10,5,2,1,0.5];
 function piezasCambio(m){const r={};let x=Math.round(m*100);DCAM.forEach(d=>{const c=Math.round(d*100),n=Math.floor(x/c);if(n){r[d]=n;x-=n*c}});return r}
@@ -831,6 +846,8 @@ let per='hoy';
 function range(){
   const t=today(),e=[t,dkey(new Date())].sort().pop(),T=kdate(t);
   if(per==='hoy')return[t,t,'Hoy'];
+  if(per==='dia'){const k=$('tD').value||t;return[k,k,dname(k)]}
+  if(per==='rango'){let x=$('tA').value||t,y=$('tB').value||t;if(x>y)[x,y]=[y,x];return[x,y,'Del '+dshort(x)+' al '+dshort(y)]}
   if(per==='7'){const d=new Date(T);d.setDate(d.getDate()-6);return[dkey(d),e,'Últimos 7 días']}
   if(per==='mes')return[dkey(new Date(T.getFullYear(),T.getMonth(),1)),e,'Este mes'];
   const all=[...st.sales.map(dayOf),...st.gastos.map(g=>g.d)].sort();
@@ -846,19 +863,19 @@ function drawTab(){
   $('tVen').textContent=money(ven);$('tInv').textContent=neg(inv);$('tGas').textContent=neg(gas);ponUti('tUtiB',$('tUti'),uti);
   $('tTic').textContent=money(S.length?ven/S.length:0);$('tNum').textContent=S.length;
   $('tSub').textContent=(a!==b?'Del '+dshort(a)+' al '+dshort(b)+'. ':'')+'Utilidad = ventas − inversión − gastos.';
-  const ult=Object.keys(st.cortes).filter(k=>k<=b&&guardado(st.cortes[k])).sort().pop(),U=ult?corteOf(ult):null;
+  const ult=a===b?(guardado(st.cortes[a])?a:null):Object.keys(st.cortes).filter(k=>k<=b&&guardado(st.cortes[k])).sort().pop(),U=ult?corteOf(ult):null;
   $('kTxt').textContent=ult?'Tu último corte guardado: '+dname(ult)+'. Debía haber = inicio '+money(U.ini)+' + ventas cobradas '+money(U.venA)+' − inversión '+money(U.invA)+' − gastos '+money(U.gas)+'.':'Lo que vale es lo que hay físicamente en la caja, según tu último corte guardado.';
   $('kDebe').textContent=money(sum(fPend(),v=>v.t));
   $('kCaja').textContent=U?money(U.cont):'Sin corte';$('kEsp').textContent=U?money(U.esp):'—';
   const pinta=(el,d,none)=>{el.className=none?'':Math.abs(d)<0.01||d>0?'pos':'neg';el.textContent=none?'—':Math.abs(d)<0.01?'Cuadra ✓':d>0?'Sobra '+money(d):'Falta '+money(-d)};
   pinta($('kDif'),U?U.dif:0,!U);
-  const sin=[...new Set([...st.sales.map(dayOf),...st.gastos.map(g=>g.d)])].filter(k=>k>(ult||'')&&k<=b).sort().reverse();
-  const ks=$('kSin');ks.hidden=!sin.length;ks.textContent=sin.length?(ult?'Días después de tu último corte ('+sin.length+'): ':'Todavía no hay corte guardado. Días sin corte: ')+sin.slice(0,6).map(dshort).join(', ')+(sin.length>6?'…':'')+'. Haz un corte para saber si la caja cuadra.':'';
+  const sin=a===b?(ult?[]:[a]):[...new Set([...st.sales.map(dayOf),...st.gastos.map(g=>g.d)])].filter(k=>k>(ult||'')&&k<=b).sort().reverse();
+  const ks=$('kSin');ks.hidden=!sin.length;ks.textContent=a===b&&sin.length?'Este día no tiene corte guardado. Sin corte no se sabe si la caja cuadró.':sin.length?(ult?'Días después de tu último corte ('+sin.length+'): ':'Todavía no hay corte guardado. Días sin corte: ')+sin.slice(0,6).map(dshort).join(', ')+(sin.length>6?'…':'')+'. Haz un corte para saber si la caja cuadra.':'';
   const con=Object.keys(st.cortes).filter(k=>inR(k)&&guardado(st.cortes[k])).sort().reverse(),RR=con.map(corteOf);
   $('kSumW').hidden=con.length<2;pinta($('kSum'),sum(RR,r=>r.dif),!con.length);$('kSumL').textContent='Suma de diferencias ('+con.length+' cortes)';
   $('kDias').innerHTML=con.map((k,i)=>{const r=RR[i],[t,cl]=difTxt(r);return `<div class="row"><span>${esc(dshort(k))}</span><span>inicio ${money(r.ini)} · hay <b>${money(r.cont)}</b> · <b class="${cl}">${t}</b></span></div>`}).join('');
   const aV=sum(st.sales,v=>v.t),aI=sum(st.gastos.filter(g=>g.tipo==='inv'),g=>g.monto),aG=sum(st.gastos.filter(g=>g.tipo==='gasto'),g=>g.monto);
-  drawCambio(S);
+  drawCambio(S);drawHoras(S);
   $('aVen').textContent=money(aV);$('aInv').textContent=neg(aI);$('aGas').textContent=neg(aG);ponUti('aUtiB',$('aUti'),aV-aI-aG);
   const days={},dd=k=>days[k]=days[k]||{v:0,g:0,i:0};S.forEach(v=>dd(dayOf(v)).v+=v.t);G.forEach(g=>dd(g.d).g+=g.monto);I.forEach(g=>dd(g.d).i+=g.monto);
   const dk=Object.keys(days).sort().reverse(),mx=Math.max(1,...dk.map(k=>Math.max(days[k].v,days[k].g+days[k].i)));
@@ -870,7 +887,15 @@ function drawTab(){
   const cs=Object.entries(cat).sort((x,y)=>y[1]-x[1]),cm=Math.max(1,...cs.map(c=>c[1]));
   $('tCat').innerHTML=cs.length?cs.map(([c,m])=>`<div class="bar"><span>${esc(c)}</span><b>${money(m)}</b><i class="g" style="width:${m/cm*100}%"></i></div>`).join(''):'<div class="empty">Sin gastos en este periodo</div>';
 }
-$('per').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;per=b.dataset.p;$$('#per button').forEach(x=>x.classList.toggle('on',x===b));drawTab()});
+$('per').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;per=b.dataset.p;$$('#per button').forEach(x=>x.classList.toggle('on',x===b));
+  const t=today();if(per==='dia'&&!$('tD').value)$('tD').value=t;if(per==='rango'){if(!$('tB').value)$('tB').value=t;if(!$('tA').value){const d=kdate(t);d.setDate(d.getDate()-6);$('tA').value=dkey(d)}}
+  $('tDiaR').hidden=per!=='dia';$('tRanR').hidden=per!=='rango';drawTab()});
+['tD','tA','tB'].forEach(id=>$(id).addEventListener('change',drawTab));
+/* hora (0-23) de una venta: del texto de la hora o del id */
+function horaDe(v){const m=String(v.h||'').match(/(\d{1,2}):(\d{2})\s*([ap])/i);if(m){let h=+m[1]%12;if(/p/i.test(m[3]))h+=12;return h}
+  if(!v.h||!/\d/.test(v.h))return null;const id=Number(v.id),d=new Date(id>1e14?id/1000:id);return isNaN(d)?null:d.getHours()}
+const hLab=h=>{const a=h%12||12;return a+(h<12?' am':' pm')};
+const hOrd=h=>(h+24-6)%24;
 $('tCopy').addEventListener('click',()=>{
   const[a,b,label]=range(),inR=k=>k>=a&&k<=b;
   const S=st.sales.filter(v=>inR(dayOf(v))),ven=sum(S,v=>v.t),gas=sum(st.gastos.filter(g=>g.tipo==='gasto'&&inR(g.d)),g=>g.monto),inv=sum(st.gastos.filter(g=>g.tipo==='inv'&&inR(g.d)),g=>g.monto);

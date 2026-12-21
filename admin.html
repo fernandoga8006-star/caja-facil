@@ -166,8 +166,13 @@ async function verNegocio(uid){
   }catch(e){app(`<section class="err">${esc(emsg(e))}</section>`);return}
   detalle();
 }
+function horaDe(v){const m=String(v.hora||'').match(/(\d{1,2}):(\d{2})\s*([ap])/i);if(m){let h=+m[1]%12;if(/p/i.test(m[3]))h+=12;return h}return null}
+const hLab=h=>{const a=h%12||12;return a+(h<12?' am':' pm')};
+document.addEventListener('change',e=>{const k=e.target.dataset&&e.target.dataset.fd;if(k&&e.target.value){A[k]=e.target.value;detalle()}});
 function rango(){const t=today(),d=new Date();
   if(A.per==='hoy')return[t,t,'Hoy'];
+  if(A.per==='dia'){const k=A.dD||t;return[k,k,'Día '+dshort(k)]}
+  if(A.per==='rango'){let x=A.dA||t,y=A.dB||t;if(x>y)[x,y]=[y,x];return[x,y,'Del '+dshort(x)+' al '+dshort(y)]}
   if(A.per==='7'){d.setDate(d.getDate()-6);return[dkey(d),t,'Últimos 7 días']}
   if(A.per==='mes')return[dkey(new Date(d.getFullYear(),d.getMonth(),1)),t,'Este mes'];
   return['0000-01-01','9999-12-31','Desde el inicio'];
@@ -187,11 +192,16 @@ function detalle(){
   const activo=pf?pf.activo:(n&&n.activo);
   app(`<section><div class="top" style="flex-wrap:wrap"><span><span class="pill${activo?'':' r'}">${activo?'Activo':'Suspendido'}</span> <span class="sub" style="display:inline">Alta ${fecha(pf&&pf.creado)} · aviso ${pf&&pf.acepto_aviso?'aceptado '+fecha(pf.acepto_aviso):'sin aceptar'}</span></span>
     ${n&&!n.es_admin?`<button class="${activo?'':'okb'}" data-st="${esc(D.uid)}" data-v="${activo?0:1}">${activo?'Suspender':'Reactivar'}</button>`:''}</div>
-    <div class="seg" style="margin-top:10px">${[['hoy','Hoy'],['7','7 días'],['mes','Mes'],['todo','Todo']].map(([k,t])=>`<button data-per="${k}" class="${A.per===k?'on':''}">${t}</button>`).join('')}</div>
+    <div class="seg" style="margin-top:10px">${[['hoy','Hoy'],['dia','Día'],['7','7 días'],['mes','Mes'],['rango','Fechas'],['todo','Todo']].map(([k,t])=>`<button data-per="${k}" class="${A.per===k?'on':''}">${t}</button>`).join('')}</div>
+    ${A.per==='dia'?`<div class="top" style="margin-top:8px;justify-content:flex-start;gap:8px"><label>Día <input type="date" data-fd="dD" value="${esc(a)}"></label></div>`:''}
+    ${A.per==='rango'?`<div class="top" style="margin-top:8px;justify-content:flex-start;gap:8px;flex-wrap:wrap"><label>Del <input type="date" data-fd="dA" value="${esc(a)}"></label><label>al <input type="date" data-fd="dB" value="${esc(b)}"></label></div>`:''}
     <h2 style="margin-top:12px">${label}</h2>
     <div class="stats"><div class="stat"><span>Ventas</span><b>${money(ven)}</b></div><div class="stat"><span>− Inversión</span><b class="neg">${money(-inv)}</b></div><div class="stat"><span>− Gastos</span><b class="neg">${money(-gas)}</b></div><div class="stat" style="background:${uti<0?'var(--red)':'var(--okb)'};color:#fff"><span style="color:#fff;opacity:.9">= Utilidad</span><b>${money(uti)}</b></div><div class="stat"><span>Ticket promedio</span><b>${money(S.length?ven/S.length:0)}</b></div><div class="stat"><span>Núm. de ventas</span><b>${S.length}</b></div></div></section>
   <div class="two">
   <section><h2>Por día</h2>${dk.length?dk.map(k=>{const d=dias[k];return`<div class="bar"><span>${esc(dshort(k))} · ${d.n} ventas · gastos ${money(d.g)}</span><b class="${d.v-d.g>=0?'':'neg'}">${money(d.v)}</b><i style="width:${d.v/mx*100}%"></i></div>`}).join(''):'<div class="empty">Sin movimientos</div>'}</section>
+  <section><h2>Ventas por hora</h2>${(()=>{const H={};S.forEach(v=>{const h=horaDe(v);if(h==null)return;(H[h]=H[h]||{n:0,t:0}).n++;H[h].t+=+v.total});
+    const hs=Object.keys(H).map(Number).sort((x,y)=>(x+18)%24-(y+18)%24),hm=Math.max(1,...hs.map(h=>H[h].t)),pico=hs.slice().sort((x,y)=>H[y].t-H[x].t)[0];
+    return hs.length?`<p class="note">Hora pico: ${hLab(pico)} a ${hLab((pico+1)%24)} · ${money(H[pico].t)}</p>`+hs.map(h=>`<div class="bar"><span>${hLab(h)} a ${hLab((h+1)%24)} · ${H[h].n}</span><b>${money(H[h].t)}</b><i style="width:${H[h].t/hm*100}%"></i></div>`).join(''):'<div class="empty">Sin ventas con hora</div>'})()}</section>
   <section><h2>Lo más vendido</h2>${tp.length?tp.slice(0,15).map(([k,p])=>`<div class="bar"><span>${esc(k)} · <b>${p.n}</b></span><b>${money(p.t)}</b><i style="width:${p.t/tm*100}%"></i></div>`).join(''):'<div class="empty">Sin ventas</div>'}
     <h2 style="margin-top:14px">Gastos por categoría</h2>${cats.length?cats.map(([c,m])=>`<div class="bar"><span>${esc(c)}</span><b>${money(m)}</b><i class="g" style="width:${m/cm*100}%"></i></div>`).join(''):'<div class="empty">Sin gastos</div>'}</section>
   <section><h2>Últimas ventas</h2>${S.length?S.slice(-25).reverse().map(v=>`<div class="row"><span>${esc((Array.isArray(v.items)?v.items:[]).map(l=>l.cant+' '+l.nombre).join(', '))}<span class="sub">${esc(dshort(v.fecha))} ${esc(v.hora||'')}</span></span><b>${money(v.total)}</b></div>`).join(''):'<div class="empty">Sin ventas</div>'}</section>
